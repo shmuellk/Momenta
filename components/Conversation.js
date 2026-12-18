@@ -7,8 +7,8 @@ import { Enter, MotionArt, useMotionEnabled } from './motion';
 
 export const handle = person => person?.userName ? '@' + person.userName.replace(/^@/, '') : '';
 const masked = thread => thread.state !== 'direct' && thread.state !== 'accepted';
-export const displayName = thread => masked(thread) ? 'שיחה אנונימית'
-  : thread.partner?.name || thread.partner?.userName || 'שיחה פרטית';
+export const displayName = thread => masked(thread) ? 'Anonymous chat'
+  : thread.partner?.name || thread.partner?.userName || 'Direct chat';
 
 export function useCompactChat() {
   const { height } = useWindowDimensions();
@@ -22,14 +22,14 @@ export function messageTime(message, inbox = false) {
   const when = moment(message.createdAt);
   if (!when.isValid()) return '';
   if (!inbox || when.isSame(moment(), 'day')) return when.format('H:mm');
-  return when.isSame(moment().subtract(1, 'day'), 'day') ? 'אתמול' : when.format('D.M');
+  return when.isSame(moment().subtract(1, 'day'), 'day') ? 'Yesterday' : when.format('MMM D');
 }
 
 export function messageDay(message) {
-  if (!message.createdAt) return message.time === 'אתמול' ? 'אתמול' : 'היום';
+  if (!message.createdAt) return message.time === 'Yesterday' ? 'Yesterday' : 'Today';
   const when = moment(message.createdAt);
-  if (!when.isValid() || when.isSame(moment(), 'day')) return 'היום';
-  return when.isSame(moment().subtract(1, 'day'), 'day') ? 'אתמול' : when.format('D.M.YYYY');
+  if (!when.isValid() || when.isSame(moment(), 'day')) return 'Today';
+  return when.isSame(moment().subtract(1, 'day'), 'day') ? 'Yesterday' : when.format('MMM D, YYYY');
 }
 
 export function Portrait({ thread, size }) {
@@ -40,21 +40,21 @@ export function ConversationHeader({ thread, back, more, compact }) {
   const hidden = masked(thread);
   return (
     <View style={[s.header, compact && { height: 64 }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="חזרה" onPress={back} style={s.item}>
-        <Icon name="caret-right" weight="bold" size={26} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={s.item}>
+        <Icon name="caret-left" weight="bold" size={26} />
       </Pressable>
       <Portrait thread={thread} size={46} />
       <View style={s.titles}>
         <T size={18} weight={700} style={{ lineHeight: 28 }} numberOfLines={1}>{displayName(thread)}</T>
         <View style={s.subtitle}>
           {hidden && <Icon name="eye-slash" color={C.grey} size={17} />}
-          <T color={C.grey} weight={400} size={13} ltr={!hidden} numberOfLines={1}>
-            {hidden ? 'הפרופילים מוסתרים' : handle(thread.partner)}
+          <T color={C.grey} weight={400} size={13} numberOfLines={1}>
+            {hidden ? 'Profiles hidden' : handle(thread.partner)}
           </T>
         </View>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="אפשרויות בשיחה" onPress={more}
-        style={[s.item, { marginLeft: 11 }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Chat options" onPress={more}
+        style={[s.item, { marginRight: 11 }]}>
         <Icon name="dots-three" size={31} weight="bold" />
       </Pressable>
     </View>
@@ -67,13 +67,13 @@ export function ChatOptions({ visible, title, close, search, inbox }) {
   return (
     <Modal visible={visible} animationType={motion ? 'fade' : 'none'} transparent statusBarTranslucent onRequestClose={close}>
       <View style={s.overlay}>
-        <Pressable accessibilityRole="button" accessibilityLabel="סגירה" style={StyleSheet.absoluteFill} onPress={close} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={close} />
         <View style={[s.sheet, { paddingBottom: Math.max(38, bottom) }]}>
           <View style={s.grabber} />
           <T weight={700} size={22} center numberOfLines={1} style={{ lineHeight: 35, marginBottom: 23 }}>{title}</T>
-          <Button label="חיפוש שיחה חדשה" onPress={search} />
-          <Button label="לכל השיחות" kind="secondary" onPress={inbox} style={{ marginTop: 11 }} />
-          <Button label="חזרה לשיחה" kind="quiet" onPress={close} style={{ marginTop: 6 }} />
+          <Button label="Start a new chat" onPress={search} />
+          <Button label="All chats" kind="secondary" onPress={inbox} style={{ marginTop: 11 }} />
+          <Button label="Back to chat" kind="quiet" onPress={close} style={{ marginTop: 6 }} />
         </View>
       </View>
     </Modal>
@@ -88,7 +88,7 @@ export function Bubble({ item, compact, arrivals }) {
   const bubble = (
     <View style={[s.bubble, compact && s.smallBubble, mine && s.mine]}>
       <T weight={400} size={15.5} color={mine ? C.white : C.ink} style={{ lineHeight: 24 }}>{text}</T>
-      <T size={11} ltr color={mine ? '#EDE8FF' : C.grey} style={{ lineHeight: 19 }}>{messageTime(item)}</T>
+      <T size={11} color={mine ? '#EDE8FF' : C.grey} style={{ lineHeight: 19 }}>{messageTime(item)}</T>
     </View>
   );
   return enter ? <Enter duration={260} fromY={12} fromScale={0.98}>{bubble}</Enter> : bubble;
@@ -101,15 +101,14 @@ function Consent({ ask, act, busy }) {
       <Photo src="consent" style={s.background} resizeMode="stretch" />
       <Duo size={compact ? 120 : 140} style={{ alignSelf: 'center' }} />
       <T center weight={800} size={ask ? 22 : 23} color={C.dark} style={{ lineHeight: 36 }}>
-        {ask ? 'לשלוח בקשת חשיפה?' : 'לחשוף את הפרופילים?'}
+        {ask ? 'Share profiles?' : 'Reveal your profiles?'}
       </T>
       <T center weight={400} size={14} color="#504D67" style={[s.details, compact && { marginBottom: 10 }]}>
-        {ask ? 'רק אם הצד השני יסכים, יופיעו בשיחה' : 'הצד השני ביקש להיחשף. רק באישור שלך יוצגו'}
-        {'\nשמות המשתמש ותמונות הפרופיל של שניכם.'}
+        {ask ? 'You’ll see each other’s names and photos only if you both agree.' : 'They’d like to share profiles. If you agree, you’ll both see each other’s names and photos.'}
       </T>
-      <Button label={ask ? 'שליחת בקשה' : 'כן, לשתף שם ותמונה'} style={s.confirm}
+      <Button label={ask ? 'Send request' : 'Yes, share my profile'} style={s.confirm}
         onPress={() => act(ask ? 'request' : 'accept')} loading={busy} />
-      <Button label={ask ? 'ביטול' : 'להמשיך בעילום שם'} kind="secondary" style={s.reject}
+      <Button label={ask ? 'Cancel' : 'Stay anonymous'} kind="secondary" style={s.reject}
         onPress={() => act(ask ? 'cancel' : 'decline')} disabled={busy} />
     </View>
   );
@@ -122,7 +121,7 @@ function Result({ thread, user, wasHidden }) {
   const finish = useCallback(() => setUnlocking(false), []);
   useEffect(() => { if (!motion) finish(); }, [motion, finish]);
   const names = [thread.partner, user].map(person => (person?.name || person?.userName || '').split(' ')[0]);
-  const title = names.every(Boolean) ? 'נעים להכיר, ' + names.join(' ו') : 'נעים להכיר';
+  const title = names.every(Boolean) ? 'Hi, ' + names.join(' and ') + '!' : 'Nice to meet you';
   return (
     <View style={[s.card, { minHeight: 184 }]}>
       <Photo src="consent" style={s.background} resizeMode="stretch" />
@@ -139,10 +138,10 @@ function Result({ thread, user, wasHidden }) {
         </View> :
         <Duo size={146} style={{ marginTop: 5, alignSelf: 'center' }} />}
       <T center size={21} weight={800} style={{ lineHeight: 30, marginTop: 6, marginHorizontal: 9 }}>
-        {accepted ? title : 'ממשיכים בעילום שם'}
+        {accepted ? title : 'Still anonymous'}
       </T>
       <T center size={14.5} weight={400} color="#504D67" style={{ lineHeight: 26, marginTop: 5, marginHorizontal: 9 }}>
-        {accepted ? 'שניכם בחרתם לשתף שם ותמונת פרופיל.' : 'השמות והתמונות של שניכם נשארו מוסתרים.'}
+        {accepted ? 'You both chose to share your profiles.' : 'Your names and photos are still hidden.'}
       </T>
     </View>
   );
@@ -164,16 +163,16 @@ export function PrivacyNotice({ user, thread, busy, act, search }) {
         </View>
         <View style={{ flex: 1 }}>
           <T weight={700} color="#3E288C" style={{ lineHeight: 26 }}>
-            {waiting ? 'הבקשה נשלחה' : 'שניכם בעילום שם'}
+            {waiting ? 'Request sent' : 'You’re both anonymous'}
           </T>
           <T size={14} weight={400} color="#574C7C" style={{ lineHeight: 22 }}>
-            {waiting ? 'עד לאישור של הצד השני, השיחה אנונימית.' : 'אפשר לבקש לחשוף את הפרופילים יחד.'}
+            {waiting ? 'You’ll stay anonymous until they agree.' : 'Ask to share your profiles with each other.'}
           </T>
         </View>
       </View>
       {!waiting && <>
-        <Button label="לבקש חשיפה הדדית" kind="secondary" onPress={() => act('ask')} style={{ marginTop: 19 }} />
-        <Button label="לחפש שיחה חדשה" kind="quiet" onPress={search} style={{ marginTop: 8 }} />
+        <Button label="Ask to share profiles" kind="secondary" onPress={() => act('ask')} style={{ marginTop: 19 }} />
+        <Button label="Find a new chat" kind="quiet" onPress={search} style={{ marginTop: 8 }} />
       </>}
     </View>
   );
@@ -181,11 +180,11 @@ export function PrivacyNotice({ user, thread, busy, act, search }) {
 
 const s = StyleSheet.create({
   background: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
-  header: { flexDirection: 'row-reverse', alignItems: 'center', backgroundColor: C.white,
-    height: 70, paddingRight: 3, paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: C.border },
-  item: { width: 44, height: 50, justifyContent: 'center', alignItems: 'center', marginLeft: 6 },
-  titles: { flex: 1, marginRight: 11 },
-  subtitle: { flexDirection: 'row-reverse', alignItems: 'center', gap: 7, height: 22 },
+  header: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.white,
+    height: 70, paddingLeft: 3, paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: C.border },
+  item: { width: 44, height: 50, justifyContent: 'center', alignItems: 'center', marginRight: 6 },
+  titles: { flex: 1, marginLeft: 11 },
+  subtitle: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 22 },
   overlay: { backgroundColor: 'rgba(24,22,40,0.4)', flex: 1, justifyContent: 'flex-end' },
   sheet: { borderTopLeftRadius: 32, borderTopRightRadius: 32, backgroundColor: C.white, paddingHorizontal: 18 },
   grabber: { width: 52, height: 5, borderRadius: 3, backgroundColor: '#D9D8E2',
@@ -204,8 +203,8 @@ const s = StyleSheet.create({
   ring: { borderRadius: 36, backgroundColor: C.white, padding: 3 },
   check: { width: 30, height: 30, backgroundColor: C.violet, borderRadius: 15, alignItems: 'center',
     justifyContent: 'center', position: 'absolute', left: 71, top: 68 },
-  strip: { flexDirection: 'row-reverse', backgroundColor: C.light, borderRadius: 20, minHeight: 76,
-    alignItems: 'center', paddingRight: 14, paddingLeft: 6, gap: 12 },
+  strip: { flexDirection: 'row', backgroundColor: C.light, borderRadius: 20, minHeight: 76,
+    alignItems: 'center', paddingLeft: 14, paddingRight: 6, gap: 12 },
   symbol: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.white,
     alignItems: 'center', justifyContent: 'center' },
 });

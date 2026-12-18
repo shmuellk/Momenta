@@ -1,7 +1,7 @@
 import { EventEmitter } from 'events';
 import { io } from 'socket.io-client';
 import { getToken } from '../api';
-import chat from '../models/chatModel';
+import chat, { mergeThread } from '../models/chatModel';
 
 jest.mock('../config', () => ({ DEMO: false, API_URL: 'https://example.invalid' }));
 jest.mock('../api', () => ({ __esModule: true, default: {}, getToken: jest.fn() }));
@@ -12,7 +12,7 @@ jest.mock('../models/demoChats', () => ({}));
 function mockConnection() {
   const socket = new EventEmitter();
   socket.auth = { token: 'session' };
-  socket.disconnect = jest.fn();
+  socket.disconnect = jest.fn(() => { socket.connected = false; });
   socket.timeout = jest.fn(() => socket);
   socket.emitWithAck = jest.fn().mockResolvedValue({ ok: true });
   socket.connected = true;
@@ -26,8 +26,8 @@ beforeEach(() => {
   getToken.mockReturnValue('session');
 });
 
-test('a room joins lazily, rejoins after reconnect and releases event handlers on blur', () => {
-  const { socket, outbound } = mockConnection();
+test('the first join and every reconnect refresh history only after server membership', async () => {
+  const { socket } = mockConnection();
   const receive = jest.fn();
   const refresh = jest.fn();
   expect(io).not.toHaveBeenCalled();
@@ -36,17 +36,79 @@ test('a room joins lazily, rejoins after reconnect and releases event handlers o
     forceNew: true, auth: { token: 'session' },
   });
   socket.emit('connect');
-  expect(outbound).toHaveBeenCalledWith('joinRoom', 'r');
+  expect(socket.timeout).toHaveBeenCalledWith(10000);
+  expect(socket.emitWithAck).toHaveBeenCalledWith('joinRoom', 'r');
   expect(refresh).not.toHaveBeenCalled();
+  await Promise.resolve();
+  expect(refresh).toHaveBeenCalledTimes(1);
   socket.emit('connect');
   expect(refresh).toHaveBeenCalledTimes(1);
-  expect(outbound.mock.calls.filter(([event]) => event === 'joinRoom')).toHaveLength(2);
+  await Promise.resolve();
+  expect(refresh).toHaveBeenCalledTimes(2);
+  expect(socket.emitWithAck).toHaveBeenCalledTimes(2);
   chat.disconnect(connection);
   expect(socket.disconnect).toHaveBeenCalledTimes(1);
   socket.emit('chatRevealed', { chatId: 'r' });
   socket.emit('newMessage', { roomId: 'r', text: 'later' });
   expect(receive).not.toHaveBeenCalled();
+  expect(refresh).toHaveBeenCalledTimes(2);
+});
+
+test('a rejected, timed out or superseded join cannot trigger a refresh', async () => {
+  const { socket } = mockConnection();
+  const refresh = jest.fn();
+  chat.subscribe('me', 'r', jest.fn(), refresh);
+  socket.emitWithAck.mockResolvedValueOnce({ ok: false }).mockRejectedValueOnce(new Error('timeout'));
+  socket.emit('connect');
+  await Promise.resolve();
+  socket.emit('connect');
+  await Promise.resolve();
+  expect(refresh).not.toHaveBeenCalled();
+  socket.emit('connect');
+  socket.emit('connect');
+  await Promise.resolve();
   expect(refresh).toHaveBeenCalledTimes(1);
+  chat.disconnect(socket);
+});
+
+test.each(['blur', 'switch'])('a late join after %s cannot refresh the old room', async reason => {
+  const { socket } = mockConnection();
+  const refresh = jest.fn();
+  chat.subscribe('me', 'r', jest.fn(), refresh);
+  socket.emit('connect');
+  if (reason === 'blur') chat.disconnect(socket);
+  else getToken.mockReturnValue('new-session');
+  await Promise.resolve();
+  expect(refresh).not.toHaveBeenCalled();
+  expect(socket.disconnect).toHaveBeenCalledTimes(1);
+});
+
+test('join history fills the gap and keeps newer socket messages exactly once', () => {
+  const missed = { id: 'first', text: 'hello' };
+  const live = { id: 'second', text: 'hello' };
+  const later = { id: 'third', text: 'another' };
+  const current = { id: 'r', state: 'anonymous', noticeAt: 0, messages: [live, later] };
+  const snapshot = { ...current, messages: [missed, { ...live }], noticeAt: 2 };
+  const merged = mergeThread(current, snapshot);
+  expect(merged.messages).toEqual([missed, live, later]);
+  expect(merged.noticeAt).toBe(0);
+  expect(mergeThread(merged, snapshot)).toEqual(merged);
+  expect(mergeThread(current, { ...snapshot, id: 'another' })).toBe(current);
+});
+
+test.each(['waiting', 'incoming', 'declined', 'accepted'])(
+  'older history cannot roll back %s consent or move the notice', state => {
+    const partner = state === 'accepted' ? { name: 'Public' } : null;
+    const current = { id: 'r', state, partner, noticeAt: 0, messages: [] };
+    const snapshot = { ...current, state: 'anonymous', partner: null, noticeAt: 1, messages: [{ id: '1' }] };
+    expect(mergeThread(current, snapshot)).toEqual({ ...current, messages: snapshot.messages });
+  },
+);
+
+test('a consent change moves the notice without replacing a later message', () => {
+  const current = { id: 'r', state: 'anonymous', partner: null, noticeAt: 0, messages: [{ id: '1' }, { id: '2' }] };
+  const incoming = { ...current, state: 'incoming', noticeAt: 1, messages: [{ id: '1' }] };
+  expect(mergeThread(current, incoming)).toEqual({ ...incoming, messages: current.messages });
 });
 
 test('messages and reveal events from unrelated rooms never enter the current room', () => {
@@ -92,6 +154,7 @@ test('inbox receives account updates including new rooms without subscribing to 
   chat.watchInbox(['one', 'two'], refresh);
   socket.emit('connect');
   expect(outbound).not.toHaveBeenCalledWith('joinRoom', expect.anything());
+  expect(socket.emitWithAck).not.toHaveBeenCalled();
   socket.emit('inboxChanged');
   socket.emit('connect');
   expect(refresh).toHaveBeenCalledTimes(2);
@@ -109,6 +172,7 @@ test('a missing session cannot connect and a replaced session cannot rejoin the 
   socket.emit('connect');
   expect(socket.disconnect).toHaveBeenCalled();
   expect(outbound).not.toHaveBeenCalledWith('joinRoom', 'r');
+  expect(socket.emitWithAck).not.toHaveBeenCalled();
   socket.emit('newMessage', { roomId: 'r', text: 'old' });
   expect(receive).not.toHaveBeenCalled();
 });
@@ -123,5 +187,5 @@ test('old connections cannot read or send after switching accounts', async () =>
   expect(receive).not.toHaveBeenCalled();
   expect(socket.disconnect).toHaveBeenCalled();
   await expect(chat.send('another-account', 'r', 'hi', socket)).rejects.toThrow();
-  expect(socket.emitWithAck).not.toHaveBeenCalled();
+  expect(socket.emitWithAck.mock.calls).toEqual([['joinRoom', 'r']]);
 });

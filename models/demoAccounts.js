@@ -6,7 +6,7 @@ const storageKey = 'momenta:demo:accounts:v1';
 export const demoLogin = { email: 'dana@example.com', password: 'Momenta1!' };
 export const demoCode = '4286';
 const sampleUser = {
-  _id: 'dana', name: 'דנה רז', userName: 'dana.raz',
+  _id: 'dana', name: 'Dana Raz', userName: 'dana.raz',
   email: demoLogin.email, phone: '0500000000', profileImage: 32, gender: 'נקבה',
 };
 
@@ -18,7 +18,12 @@ async function credentials(password, salt = Crypto.randomUUID()) {
 
 async function load() {
   const stored = await AsyncStorage.getItem(storageKey);
-  if (stored) return JSON.parse(stored);
+  if (stored) {
+    const accounts = JSON.parse(stored);
+    const sample = accounts.find(({ user }) => user._id === sampleUser._id);
+    if (sample?.user.name === 'דנה רז') sample.user.name = sampleUser.name;
+    return accounts;
+  }
   return [{ user: sampleUser, ...(await credentials(demoLogin.password)) }];
 }
 

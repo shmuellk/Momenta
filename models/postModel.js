@@ -15,7 +15,7 @@ function authorOf(person, id) {
   // Only public fields belong in navigation params or post data.
   return {
     _id: id,
-    name: person?.name || person?.userName || 'משתמש',
+    name: person?.name || person?.userName || 'User',
     userName: person?.userName,
     profileImage: person?.profileImage,
   };

@@ -17,8 +17,7 @@ import {
 import { Feed, Comments, Compose, Camera, Preview, Published, Empty } from './screens/Feed';
 import { Inbox, Search, Direct, Match } from './screens/Messages';
 
-// The Hebrew layouts explicitly place leading actions on the right.
-// Avoid applying Android's automatic left/right swap a second time.
+// Keep the English layout stable on phones that use a right-to-left system language.
 I18nManager.swapLeftAndRightInRTL(false);
 
 const Stack = createNativeStackNavigator();
@@ -51,7 +50,7 @@ function Navigator() {
     return (
       <View style={styles.launch}>
         <Photo src="logo" resizeMode="contain" style={styles.logo} />
-        {error ? <T center>טעינת הגופנים נכשלה. כדאי לפתוח את האפליקציה מחדש.</T>
+        {error ? <T center>Fonts couldn’t load. Please reopen Momenta.</T>
           : <ActivityIndicator color={C.violet} />}
       </View>
     );
@@ -61,7 +60,7 @@ function Navigator() {
     <NavigationContainer theme={theme} direction="ltr">
       <Wrapper>
         <Stack.Navigator key={user?._id ?? 'onboarding'}
-          screenOptions={{ headerShown: false, animation: 'slide_from_left', contentStyle: styles.screen }}>
+          screenOptions={{ headerShown: false, animation: 'slide_from_right', contentStyle: styles.screen }}>
           {Object.entries(user ? signedIn : screens).map(([name, component]) => (
             <Stack.Screen key={name} name={name} component={component}
               options={motion ? options(name) : { ...options(name), animation: 'none' }} />

@@ -8,15 +8,14 @@ export function elapsed(date) {
   if (!date) return '';
   const minutes = Math.floor((Date.now() - Date.parse(date)) / 60000);
   if (!Number.isFinite(minutes)) return '';
-  if (minutes < 1) return 'עכשיו';
-  if (minutes === 1) return 'לפני דקה';
-  if (minutes < 60) return `לפני ${minutes} דקות`;
+  if (minutes < 1) return 'Just now';
+  if (minutes === 1) return '1 min ago';
+  if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.floor(minutes / 60);
-  if (hours === 1) return 'לפני שעה';
-  if (hours === 2) return 'לפני שעתיים';
-  if (hours < 24) return `לפני ${hours} שעות`;
-  if (hours < 48) return 'אתמול';
-  return new Date(date).toLocaleDateString('he-IL');
+  if (hours === 1) return '1 hr ago';
+  if (hours < 24) return `${hours} hr ago`;
+  if (hours < 48) return 'Yesterday';
+  return new Date(date).toLocaleDateString('en-US');
 }
 
 function Actions({ post, user, discuss }) {
@@ -55,7 +54,7 @@ function Actions({ post, user, discuss }) {
       // A refresh or a recycled card with an existing like must never celebrate.
       if (!post.liked && motion) setBurst(true);
     } catch {
-      Alert.alert('הלייק לא נשמר', 'כדאי לבדוק את החיבור ולנסות שוב.');
+      Alert.alert('Couldn’t save your like', 'Check your connection and try again.');
     } finally {
       setPending(false);
     }
@@ -63,7 +62,7 @@ function Actions({ post, user, discuss }) {
   return (
     <View style={s.actions}>
       <Pressable
-        accessibilityRole="button" accessibilityLabel={post.liked ? 'הסרת לייק' : 'הוספת לייק'}
+        accessibilityRole="button" accessibilityLabel={post.liked ? 'Unlike' : 'Like'}
         accessibilityState={{ selected: post.liked, disabled: pending }}
         onPress={like} disabled={pending} style={s.action}>
         <View pointerEvents="none" style={s.heart}>
@@ -74,14 +73,14 @@ function Actions({ post, user, discuss }) {
             <Icon name="heart" size={29} color={post.liked ? C.pink : C.ink} weight={post.liked ? 'fill' : 'regular'} />
           </Animated.View>
         </View>
-        <T ltr size={15} weight={700}>{post.likes}</T>
+        <T size={15} weight={700}>{post.likes}</T>
       </Pressable>
-      <Pressable onPress={discuss} accessibilityRole="button" accessibilityLabel={`${post.comments.length} תגובות`} style={s.action}>
+      <Pressable onPress={discuss} accessibilityRole="button" accessibilityLabel={`${post.comments.length} ${post.comments.length === 1 ? 'comment' : 'comments'}`} style={s.action}>
         <Icon name="chat-circle" size={26} />
-        <T ltr size={15} weight={700}>{post.comments.length}</T>
+        <T size={15} weight={700}>{post.comments.length}</T>
       </Pressable>
       {others.size > 0 && (
-        <Pressable onPress={discuss} accessibilityRole="button" accessibilityLabel="לכל התגובות" style={s.faces}>
+        <Pressable onPress={discuss} accessibilityRole="button" accessibilityLabel="View all comments" style={s.faces}>
           {[...others].slice(-3).map(([id, image]) => (
             <Avatar key={id} src={image} size={30} style={s.face} />
           ))}
@@ -99,9 +98,9 @@ export default function PostCard({ navigation, post, user, justPosted }) {
   const openPost = () => mine ? navigation.navigate('published', { post }) : discuss();
 
   function options() {
-    const actions = [{ text: 'לכל התגובות', onPress: discuss }];
-    if (author._id) actions.push({ text: mine ? 'לפרופיל שלי' : 'שליחת הודעה', onPress: openAuthor });
-    actions.push({ text: 'ביטול', style: 'cancel' });
+    const actions = [{ text: 'View all comments', onPress: discuss }];
+    if (author._id) actions.push({ text: mine ? 'My profile' : 'Send message', onPress: openAuthor });
+    actions.push({ text: 'Cancel', style: 'cancel' });
     Alert.alert(author.name, undefined, actions);
   }
   return (
@@ -114,11 +113,11 @@ export default function PostCard({ navigation, post, user, justPosted }) {
             <T size={13} color={C.grey} weight={400} style={{ lineHeight: 21 }}>{elapsed(post.createdAt)}</T>
           </View>
         </Pressable>
-        <Pressable onPress={options} accessibilityLabel="אפשרויות לרגע" accessibilityRole="button" style={s.more}>
+        <Pressable onPress={options} accessibilityLabel="Post options" accessibilityRole="button" style={s.more}>
           <Icon name="dots-three" weight="bold" color={C.dark} size={28} />
         </Pressable>
       </View>
-      <Pressable onPress={openPost} accessibilityRole="button" accessibilityLabel={mine ? 'הרגע שלי' : 'פתיחת התגובות'}>
+      <Pressable onPress={openPost} accessibilityRole="button" accessibilityLabel={mine ? 'My moment' : 'Open comments'}>
         <Photo src={post.image} style={[s.photo, post.image === 39 && { aspectRatio: 354 / 240 }]} />
       </Pressable>
       {!justPosted && <Actions key={post._id} post={post} user={user} discuss={discuss} />}
@@ -126,7 +125,7 @@ export default function PostCard({ navigation, post, user, justPosted }) {
       {justPosted && (
         <View style={s.success} accessibilityLiveRegion="polite">
           <Icon name="check-circle" size={20} weight="fill" color="#167957" />
-          <T size={14} weight={600} color="#116345">הרגע שלך פורסם</T>
+          <T size={14} weight={600} color="#116345">Your moment is live</T>
         </View>
       )}
     </View>
@@ -134,19 +133,19 @@ export default function PostCard({ navigation, post, user, justPosted }) {
 }
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row-reverse', alignItems: 'center', minHeight: 46 },
-  byline: { flexDirection: 'row-reverse', alignItems: 'center', flex: 1, gap: 12, paddingLeft: 21 },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 46 },
+  byline: { flexDirection: 'row', alignItems: 'center', flex: 1, gap: 12, paddingRight: 21 },
   identity: { flex: 1 },
   more: { width: 44, height: 44, justifyContent: 'center' },
   card: { paddingBottom: 19 },
   photo: { width: '100%', height: 'auto', aspectRatio: 354 / 350, borderRadius: 24, marginTop: 13, backgroundColor: C.neutral },
-  actions: { flexDirection: 'row-reverse', alignItems: 'center', minHeight: 46, marginTop: 3, gap: 29 },
-  action: { flexDirection: 'row-reverse', alignItems: 'center', gap: 7, minHeight: 46, minWidth: 64 },
+  actions: { flexDirection: 'row', alignItems: 'center', minHeight: 46, marginTop: 3, gap: 29 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 46, minWidth: 64 },
   heart: { width: 29, height: 29, alignItems: 'center', justifyContent: 'center' },
   burst: { position: 'absolute', width: 94, height: 94 },
-  faces: { marginRight: 'auto', flexDirection: 'row', alignItems: 'center', height: 46, paddingLeft: 10 },
+  faces: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', height: 46, paddingLeft: 10 },
   face: { marginLeft: -10, borderColor: C.white, borderWidth: 2 },
   caption: { marginTop: 2, lineHeight: 24 },
   newCaption: { marginTop: 15, lineHeight: 27 },
-  success: { marginTop: 10, paddingHorizontal: 15, minHeight: 34, backgroundColor: '#ECF9F2', borderRadius: 12, gap: 8, flexDirection: 'row-reverse', alignItems: 'center' },
+  success: { marginTop: 10, paddingHorizontal: 15, minHeight: 34, backgroundColor: '#ECF9F2', borderRadius: 12, gap: 8, flexDirection: 'row', alignItems: 'center' },
 });

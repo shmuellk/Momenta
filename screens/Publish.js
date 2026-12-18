@@ -34,12 +34,12 @@ async function allowCamera() {
     const permission = await DeviceCamera.requestCameraPermissionsAsync();
     if (permission.granted) return true;
   } catch {
-    Alert.alert('המצלמה לא זמינה', 'אפשר לבחור תמונה מהגלריה.');
+    Alert.alert('Camera unavailable', 'Choose a photo from your library instead.');
     return false;
   }
-  Alert.alert('אין גישה למצלמה', 'כדי לצלם, יש לאפשר גישה למצלמה בהגדרות המכשיר.', [
-    { text: 'ביטול', style: 'cancel' },
-    { text: 'הגדרות', onPress: () => Linking.openSettings() },
+  Alert.alert('Camera access required', 'Allow camera access in your device settings to take a photo.', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Settings', onPress: () => Linking.openSettings() },
   ]);
   return false;
 }
@@ -48,7 +48,7 @@ function usePhotoSource(navigation, passedCaption, fromCamera = false) {
   const [busy, setBusy] = useState(false);
   function preview(image) {
     if (!navigation.isFocused()) return;
-    const caption = passedCaption ?? (image === sample ? 'היה שווה לקום מוקדם.' : '');
+    const caption = passedCaption ?? (image === sample ? 'Worth getting up early for.' : '');
     if (fromCamera) navigation.replace('preview', { image, caption });
     else navigation.navigate('preview', { image, caption });
   }
@@ -58,7 +58,7 @@ function usePhotoSource(navigation, passedCaption, fromCamera = false) {
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
       if (!result.canceled) preview(await prepare(result.assets[0]));
     } catch {
-      Alert.alert('לא הצלחנו לפתוח את התמונה', 'אפשר לנסות שוב או לבחור תמונה אחרת.');
+      Alert.alert('Couldn’t open the photo', 'Try again or choose another photo.');
     } finally {
       setBusy(false);
     }
@@ -77,7 +77,7 @@ function Collage({ onPress, disabled }) {
   );
   return (
     <Pressable
-      accessibilityRole="button" accessibilityLabel={DEMO ? 'יצירת רגע מתמונה לדוגמה' : 'בחירה מהגלריה'}
+      accessibilityRole="button" accessibilityLabel={DEMO ? 'Create a post with the sample photo' : 'Choose from library'}
       onPress={onPress} disabled={disabled} style={s.collage}>
       <Photo src="consent" style={s.cover} />
       {print(39, -26, 72, 146, 156)}
@@ -102,7 +102,7 @@ function MediaButton({ primary, icon, label, onPress, disabled }) {
         <Icon name={icon} size={26} color={primary ? C.white : C.violet} />
       </View>
       <T size={18} weight={700} color={primary ? C.white : C.ink} style={{ flex: 1 }}>{label}</T>
-      <Icon name="arrow-left" size={23} weight="bold" color={primary ? C.white : C.violet} />
+      <Icon name="arrow-left" style={{ transform: [{ scaleX: -1 }] }} size={23} weight="bold" color={primary ? C.white : C.violet} />
     </Pressable>
   );
 }
@@ -116,17 +116,17 @@ export function Compose({ navigation, route }) {
   }
   return (
     <Page scroll>
-      <TopBar title="רגע חדש" />
+      <TopBar title="New post" />
       <View style={s.content}>
         <Collage disabled={busy} onPress={DEMO ? () => preview(sample) : gallery} />
-        <T center size={28} weight={800} style={{ marginTop: 27, lineHeight: 44 }}>מה בא לך לשתף?</T>
+        <T center size={28} weight={800} style={{ marginTop: 27, lineHeight: 44 }}>What will you share?</T>
         <T center size={15} weight={400} color={C.grey} style={{ lineHeight: 26, marginTop: 5 }}>
-          אחרי בחירת התמונה אפשר להוסיף כמה מילים.
+          Pick a photo, then add a caption.
         </T>
         <View style={[s.chooser, compact && { marginTop: 30 }]}>
           {busy && <ActivityIndicator color={C.violet} style={s.picking} />}
-          <MediaButton primary icon="images" label="בחירה מהגלריה" onPress={gallery} disabled={busy} />
-          <MediaButton icon="camera" label="צילום תמונה" onPress={openCamera} disabled={busy} />
+          <MediaButton primary icon="images" label="Choose from library" onPress={gallery} disabled={busy} />
+          <MediaButton icon="camera" label="Take a photo" onPress={openCamera} disabled={busy} />
         </View>
       </View>
     </Page>
@@ -150,28 +150,28 @@ export function Camera({ navigation, route }) {
       const photo = await camera.current.takePictureAsync({ quality: 1 });
       preview(await prepare(photo));
     } catch {
-      Alert.alert('הצילום לא נשמר', 'אפשר לנסות לצלם שוב.');
+      Alert.alert('Couldn’t save photo', 'Try taking another photo.');
     } finally {
       setBusy(false);
     }
   }
 
   const device = simulated ? (
-    <Pressable accessibilityRole="button" accessibilityLabel="מעבר למצלמת המכשיר" hitSlop={8}
+    <Pressable accessibilityRole="button" accessibilityLabel="Switch to device camera" hitSlop={8}
       onPress={async () => { if (await allowCamera()) setSimulated(false); }}>
       <Icon name="camera" color={C.violet} size={26} />
     </Pressable>
   ) : undefined;
   return (
     <Page scroll>
-      <TopBar title="צילום תמונה" left={device} />
+      <TopBar title="Take a photo" trailing={device} />
       <View style={s.content}>
         <View style={[s.finder, { width: frameWidth }]}>
           {simulated ? <Photo src={sample} style={s.cover} /> : focused && (
             <CameraView style={StyleSheet.absoluteFill} ref={camera}
               onCameraReady={() => setReady(true)}
               onMountError={() => {
-                Alert.alert('לא הצלחנו להפעיל את המצלמה', 'אפשר לבחור תמונה מהגלריה.');
+                Alert.alert('Couldn’t start the camera', 'Choose a photo from your library instead.');
                 if (DEMO) setSimulated(true);
                 else navigation.goBack();
               }} />
@@ -189,19 +189,19 @@ export function Camera({ navigation, route }) {
         </View>
         <View style={s.cameraActions}>
           <Pressable accessibilityRole="button" style={s.cameraSide} onPress={navigation.goBack} disabled={busy}>
-            <T color={C.grey} weight={600}>ביטול</T>
+            <T color={C.grey} weight={600}>Cancel</T>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="צילום"
+          <Pressable accessibilityRole="button" accessibilityLabel="Take photo"
             style={s.shutter} onPress={capture} disabled={busy || (!simulated && !ready)}>
             <View style={s.shutterDisc}>
               {busy ? <ActivityIndicator color={C.white} /> : <Icon name="camera" size={32} weight="fill" color={C.white} />}
             </View>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="בחירה מהגלריה" onPress={gallery} disabled={busy} style={s.cameraSide}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Choose from library" onPress={gallery} disabled={busy} style={s.cameraSide}>
             {simulated ? <Photo src={sample} style={s.thumbnail} /> : <Icon name="images" size={32} color={C.violet} />}
           </Pressable>
         </View>
-        <T center size={15} color={C.violet} weight={600} style={{ marginTop: 11 }}>צילום</T>
+        <T center size={15} color={C.violet} weight={600} style={{ marginTop: 11 }}>Take photo</T>
       </View>
     </Page>
   );
@@ -217,7 +217,7 @@ function Byline({ user, status, onPress, published }) {
       </View>
       {published && <View style={s.published}>
         <Icon name="check-circle" size={21} weight="fill" color={C.violet} />
-        <T size={15} weight={700} color="#4925B5">פורסם</T>
+        <T size={15} weight={700} color="#4925B5">Posted</T>
       </View>}
     </Pressable>
   );
@@ -225,6 +225,7 @@ function Byline({ user, status, onPress, published }) {
 
 export function Preview({ navigation, route }) {
   const { user } = useApp();
+  const compact = useCompactLayout();
   const [caption, setCaption] = useState(route.params.caption);
   const [publishing, setPublishing] = useState(false);
   const { image } = route.params;
@@ -247,32 +248,32 @@ export function Preview({ navigation, route }) {
       const [feed] = navigation.getState().routes;
       navigation.reset({ routes: [feed, { name: 'published', params: { post, justPublished: true } }], index: 1 });
     } catch {
-      Alert.alert('הרגע לא פורסם', 'התמונה והכיתוב נשמרו כאן. אפשר לנסות שוב.');
+      Alert.alert('Couldn’t publish your post', 'Your photo and caption are still here. Try again.');
       setPublishing(false);
     }
   }
 
   return (
     <Page scroll>
-      <TopBar title="לפני הפרסום" back={!publishing} onBack={change} />
+      <TopBar title="Post preview" back={!publishing} onBack={change} />
       <View style={s.content}>
-        <Byline user={user} status="הפוסט יופיע בפיד בשם הזה" />
+        <Byline user={user} status="This name appears on your post" />
         <View style={s.preview}>
           <Photo src={image} style={s.cover} />
           <Pressable accessibilityRole="button" style={s.change} onPress={change} disabled={publishing}>
             <Icon name="images" size={22} color={C.violet} />
-            <T size={14} weight={600} color={C.dark}>החלפת תמונה</T>
+            <T size={14} weight={600} color={C.dark}>Change photo</T>
           </Pressable>
         </View>
-        <T size={15} weight={600} color={C.dark} style={{ marginTop: 19, lineHeight: 25 }}>כיתוב לתמונה</T>
-        <View style={s.editor}>
+        <T size={15} weight={600} color={C.dark} style={{ marginTop: compact ? 12 : 19, lineHeight: 25 }}>Caption</T>
+        <View style={[s.editor, compact && { height: 72 }]}>
           <TextInput
-            accessibilityLabel="כיתוב לתמונה" multiline editable={!publishing} style={s.caption}
-            value={caption} onChangeText={setCaption} placeholder="מה הסיפור של הרגע הזה?" placeholderTextColor={C.grey} />
+            accessibilityLabel="Caption" multiline editable={!publishing} style={s.caption}
+            value={caption} onChangeText={setCaption} placeholder="What’s the story behind this moment?" placeholderTextColor={C.grey} />
           <Icon name="pencil-simple" size={20} color={C.grey} style={s.pencil} />
         </View>
-        <View style={s.submit}>
-          <Button label="פרסום בפיד" onPress={publish} loading={publishing} />
+        <View style={[s.submit, compact && { paddingTop: 16 }]}>
+          <Button label="Share to feed" onPress={publish} loading={publishing} />
         </View>
       </View>
     </Page>
@@ -325,14 +326,14 @@ export function Published({ navigation, route }) {
   const profile = () => navigation.popTo('profile');
   return (
     <Page bottom={false} scroll>
-      <TopBar title="הרגע שלי" />
+      <TopBar title="My moment" />
       <View style={{ paddingHorizontal: 18 }}>
         <Byline user={user} published status={elapsed(post.createdAt)} onPress={profile} />
         <ReceiptPhoto key={post._id} image={post.image} compact={compact} justPublished={justPublished} />
         {!!post.text && <T size={17} style={{ marginTop: 15, lineHeight: 28 }}>{post.text}</T>}
         <View style={[s.receipt, compact && s.compactReceipt]}>
-          <Button label="חזרה לפיד" onPress={() => navigation.popTo('feed')} />
-          <Button label="לפרופיל שלי" kind="quiet" onPress={profile} style={compact && { height: 44 }} />
+          <Button label="Back to feed" onPress={() => navigation.popTo('feed')} />
+          <Button label="My profile" kind="quiet" onPress={profile} style={compact && { height: 44 }} />
         </View>
       </View>
     </Page>
@@ -351,7 +352,7 @@ const s = StyleSheet.create({
   printBurst: { position: 'absolute', width: 148, height: 148 },
   chooser: { marginTop: 45, gap: 12 },
   picking: { position: 'absolute', top: -32, alignSelf: 'center' },
-  media: { flexDirection: 'row-reverse', alignItems: 'center', gap: 16, minHeight: 76, backgroundColor: C.neutral, borderRadius: 21, paddingHorizontal: 19 },
+  media: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 76, backgroundColor: C.neutral, borderRadius: 21, paddingHorizontal: 19 },
   mediaDisc: { ...centered, width: 44, height: 44, borderRadius: 22, backgroundColor: C.white },
   finder: { alignSelf: 'center', marginTop: 9, aspectRatio: 354 / 490, borderRadius: 28, overflow: 'hidden', backgroundColor: C.dark },
   shade: { flex: 1, backgroundColor: '#1B192E66' },
@@ -361,14 +362,14 @@ const s = StyleSheet.create({
   thumbnail: { width: 51, height: 51, borderRadius: 13 },
   shutter: { ...centered, width: 84, height: 84, borderRadius: 42, borderWidth: 3, borderColor: C.violet },
   shutterDisc: { ...centered, width: 70, height: 70, borderRadius: 35, backgroundColor: C.violet },
-  byline: { flexDirection: 'row-reverse', alignItems: 'center', gap: 13, minHeight: 48, marginTop: 9 },
+  byline: { flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 48, marginTop: 9 },
   preview: { width: '100%', height: 'auto', aspectRatio: 354 / 350, overflow: 'hidden', borderRadius: 24, backgroundColor: C.neutral, marginTop: 16 },
-  change: { ...centered, position: 'absolute', bottom: 14, left: 14, flexDirection: 'row-reverse', gap: 9, backgroundColor: C.white, height: 44, minWidth: 143, borderRadius: 22 },
+  change: { ...centered, position: 'absolute', bottom: 14, left: 14, flexDirection: 'row', gap: 9, backgroundColor: C.white, height: 44, minWidth: 143, borderRadius: 22 },
   editor: { marginTop: 8, backgroundColor: C.neutral, borderRadius: 18, height: 92, paddingHorizontal: 15, paddingVertical: 12 },
-  caption: { flex: 1, color: C.ink, fontSize: 17, fontFamily: font(400), includeFontPadding: false, textAlign: 'right', textAlignVertical: 'top', writingDirection: 'rtl', padding: 0, paddingLeft: 27 },
-  pencil: { position: 'absolute', left: 16, bottom: 17 },
+  caption: { flex: 1, color: C.ink, fontSize: 17, fontFamily: font(400), includeFontPadding: false, textAlign: 'left', textAlignVertical: 'top', writingDirection: 'ltr', padding: 0, paddingRight: 27 },
+  pencil: { position: 'absolute', right: 16, bottom: 17 },
   submit: { flexGrow: 1, justifyContent: 'flex-end', paddingTop: 24, paddingBottom: 14 },
-  published: { ...centered, flexDirection: 'row-reverse', gap: 6, backgroundColor: C.light, borderRadius: 19, minWidth: 96, minHeight: 37 },
+  published: { ...centered, flexDirection: 'row', gap: 6, backgroundColor: C.light, borderRadius: 19, minWidth: 96, minHeight: 37 },
   compactReceipt: { marginTop: 9, paddingTop: 11, gap: 2 },
   receipt: { borderTopWidth: 1, borderColor: C.border, marginTop: 21, paddingTop: 35, gap: 12, paddingBottom: 9 },
 });

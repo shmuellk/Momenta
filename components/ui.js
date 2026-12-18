@@ -56,12 +56,12 @@ export function Page({
   );
 }
 
-export function T({ children, size = 16, weight = 500, color = C.ink, center, ltr, style, ...props }) {
+export function T({ children, size = 16, weight = 500, color = C.ink, center, style, ...props }) {
   return (
     <Text maxFontSizeMultiplier={1.45} style={[{
-      includeFontPadding: false, fontFamily: font(weight, ltr), fontSize: size, color,
-      writingDirection: ltr ? 'ltr' : 'rtl',
-      textAlign: center ? 'center' : ltr ? 'left' : 'right',
+      includeFontPadding: false, fontFamily: font(weight), fontSize: size, color,
+      writingDirection: 'ltr',
+      textAlign: center ? 'center' : 'left',
     }, style]} {...props}>{children}</Text>
   );
 }
@@ -102,17 +102,17 @@ export function Avatar({ src, size = 44, style }) {
   );
 }
 
-export function TopBar({ title, back = true, onBack, left, style }) {
+export function TopBar({ title, back = true, onBack, trailing, style }) {
   const navigation = useNavigation();
   return (
     <View style={[s.header, style]}>
       <T accessibilityRole="header" center size={20} weight={700} color={C.dark}
-        style={{ marginHorizontal: 54 }} numberOfLines={1}>{title}</T>
-      {back && <Pressable accessibilityRole="button" accessibilityLabel="חזרה"
+        style={{ marginHorizontal: 54 }} numberOfLines={1} adjustsFontSizeToFit>{title}</T>
+      {back && <Pressable accessibilityRole="button" accessibilityLabel="Back"
         onPress={onBack || navigation.goBack} style={[s.back, s.center]}>
-        <Icon name="caret-right" weight="bold" size={26} />
+        <Icon name="caret-left" weight="bold" size={26} />
       </Pressable>}
-      {left && <View style={s.left}>{left}</View>}
+      {trailing && <View style={s.trailing}>{trailing}</View>}
     </View>
   );
 }
@@ -157,7 +157,7 @@ export function Button({
 }
 
 export const Field = forwardRef(function Field({
-  label, icon, error, ltr = false, style, inputStyle, secureTextEntry, ...props
+  label, icon, error, style, inputStyle, secureTextEntry, ...props
 }, ref) {
   const [visible, setVisible] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -173,12 +173,12 @@ export const Field = forwardRef(function Field({
           onFocus={event => { setFocused(true); props.onFocus?.(event); }}
           onBlur={event => { setFocused(false); props.onBlur?.(event); }}
           style={[s.input, {
-            textAlign: ltr ? 'left' : 'right', writingDirection: ltr ? 'ltr' : 'rtl',
-            fontFamily: font(500, ltr),
+            textAlign: 'left', writingDirection: 'ltr',
+            fontFamily: font(500),
           }, inputStyle]} />
         {secureTextEntry && (
           <Pressable accessibilityRole="button" hitSlop={10}
-            accessibilityLabel={visible ? 'הסתרת הסיסמה' : 'הצגת הסיסמה'}
+            accessibilityLabel={visible ? 'Hide password' : 'Show password'}
             onPress={() => setVisible(!visible)}>
             <Icon name={visible ? 'eye' : 'eye-slash'} color={C.grey} size={22} />
           </Pressable>
@@ -237,14 +237,14 @@ const s = StyleSheet.create({
   screen: { flex: 1, direction: 'ltr' },
   center: { alignItems: 'center', justifyContent: 'center' },
   header: { height: 66, justifyContent: 'center', paddingBottom: 4, backgroundColor: C.white },
-  back: { position: 'absolute', right: 11, top: 8, height: 48, width: 48 },
-  left: { position: 'absolute', left: 18, top: 8, height: 48, justifyContent: 'center' },
+  back: { position: 'absolute', left: 11, top: 8, height: 48, width: 48 },
+  trailing: { position: 'absolute', right: 18, top: 8, height: 48, justifyContent: 'center' },
   button: { height: 52, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   secondary: { backgroundColor: C.white, borderWidth: 1, borderColor: '#DBD5F4' },
   fieldLabel: { lineHeight: 24, marginBottom: 7 },
   inputGroup: {
     height: 52, paddingHorizontal: 16, borderRadius: 16, backgroundColor: C.neutral,
-    borderWidth: 1, borderColor: '#EDECF3', flexDirection: 'row-reverse', alignItems: 'center', gap: 14,
+    borderWidth: 1, borderColor: '#EDECF3', flexDirection: 'row', alignItems: 'center', gap: 14,
   },
   focused: { borderColor: C.violet },
   input: { flex: 1, padding: 0, height: 50, includeFontPadding: false, fontSize: 15.5, color: C.ink },

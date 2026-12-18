@@ -9,7 +9,8 @@ import {
 } from '../components/Conversation';
 import { Button, C, font, Icon, Page, T, TopBar } from '../components/ui';
 import { useApp } from '../session';
-import chat from '../models/chatModel';
+import chat, { mergeThread } from '../models/chatModel';
+import { getToken } from '../api';
 import { DEMO } from '../config';
 
 function Identity({ thread, compact }) {
@@ -19,7 +20,7 @@ function Identity({ thread, compact }) {
       <T size={20} weight={700} style={{ marginTop: 7, lineHeight: 30 }} numberOfLines={1}>
         {displayName(thread)}
       </T>
-      <T ltr size={13} color={C.grey} numberOfLines={1}>{handle(thread.partner)}</T>
+      <T size={13} color={C.grey} numberOfLines={1}>{handle(thread.partner)}</T>
     </View>
   );
 }
@@ -44,20 +45,20 @@ function Composer({ value, setValue, send, busy }) {
         ))}
       </View>}
       <View style={s.inputRow}>
-        <Pressable accessibilityRole="button" accessibilityLabel="שליחה" onPress={send}
-          disabled={busy || !value.trim()} style={s.send}>
-          <Icon name="paper-plane-tilt" weight="fill" color={C.white} size={25} />
-        </Pressable>
         <View style={s.inputGroup}>
-          <Pressable accessibilityRole="button" accessibilityLabel="הוספת אימוג׳י" hitSlop={8}
+          <Pressable accessibilityRole="button" accessibilityLabel="Add emoji" hitSlop={8}
             onPress={() => setEmoji(open => !open)}>
             <Icon name="smiley" color={C.grey} size={25} />
           </Pressable>
-          <TextInput multiline accessibilityLabel="כתיבת הודעה" placeholder="כתיבת הודעה…"
+          <TextInput multiline accessibilityLabel="Write a message" placeholder="Write a message…"
             placeholderTextColor={C.grey} style={[s.input, { fontFamily: font(400) }]}
             value={value} onChangeText={setValue} editable={!busy} maxLength={4000}
             onFocus={() => setEmoji(false)} />
         </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Send" onPress={send}
+          disabled={busy || !value.trim()} style={s.send}>
+          <Icon name="paper-plane-tilt" weight="fill" color={C.white} size={25} />
+        </Pressable>
       </View>
     </View>
   );
@@ -85,7 +86,7 @@ export default function Direct({ navigation, route }) {
     if (!thread) return [];
     const rows = [];
     let lastDay;
-    if (!thread.messages.length) rows.push({ day: 'היום', id: 'today' });
+    if (!thread.messages.length) rows.push({ day: 'Today', id: 'today' });
     for (let index = 0; index <= thread.messages.length; index++) {
       if (thread.state !== 'direct' && index === thread.noticeAt) rows.push({ notice: true, id: 'notice' });
       const message = thread.messages[index];
@@ -100,41 +101,38 @@ export default function Direct({ navigation, route }) {
 
   useFocusEffect(useCallback(() => {
     let active = true;
+    const token = getToken();
+    const isActive = () => active && getToken() === token;
     setFailure(false);
     async function load() {
       try {
         const current = await chat.open(user._id, route.params);
-        if (!active) return;
+        if (!isActive()) return;
         setThread(current);
         setValue(current.draft || '');
         if (DEMO) {
           const rows = await chat.inbox(user._id);
-          if (active) setUnread(rows.some(item => item.unread > 0));
+          if (isActive()) setUnread(rows.some(item => item.unread > 0));
           return;
         }
         socket.current = chat.subscribe(user._id, current.id, message => {
-          if (!active) return;
+          if (!isActive()) return;
           markArrival(message);
           setThread(previous => {
             if (message.id && previous.messages.some(row => row.id === message.id)) return previous;
             return { ...previous, messages: [...previous.messages, message] };
           });
         }, async () => {
+          if (!isActive()) return;
           try {
             const updated = await chat.open(user._id, { chatId: current.id, hidden: current.state !== 'direct' });
-            if (active) setThread(previous => {
-              if (previous.state === 'accepted' && updated.state !== 'accepted') return previous;
-              if (updated.state === 'anonymous' && ['waiting', 'declined'].includes(previous.state)) {
-                return { ...updated, state: previous.state, noticeAt: previous.noticeAt };
-              }
-              return updated;
-            });
+            if (isActive()) setThread(previous => mergeThread(previous, updated));
           } catch {
             // A failed refresh must not unmask the other account.
           }
         });
       } catch {
-        if (active) setFailure(true);
+        if (isActive()) setFailure(true);
       }
     }
     load();
@@ -163,7 +161,7 @@ export default function Direct({ navigation, route }) {
           ? await chat.open(user._id, { chatId: roomId, hidden: true }) : null;
         if (active) {
           setAsk(false);
-          setThread(old => old.state !== state ? old : replacement || {
+          setThread(old => old.state !== state ? old : replacement ? mergeThread(old, replacement) : {
             ...old, state: status, noticeAt: old.messages.length,
           });
         }
@@ -178,9 +176,9 @@ export default function Direct({ navigation, route }) {
 
   if (!thread) return (
     <Page>
-      <TopBar title="שיחה" />
+      <TopBar title="Chat" />
       {failure
-        ? <Button label="טעינת השיחה נכשלה. נסו שוב" kind="quiet" onPress={() => setAttempt(n => n + 1)} />
+        ? <Button label="Couldn’t load chat. Tap to retry." kind="quiet" onPress={() => setAttempt(n => n + 1)} />
         : <ActivityIndicator color={C.violet} />}
     </Page>
   );
@@ -203,14 +201,10 @@ export default function Direct({ navigation, route }) {
       if (DEMO && updated.messages.length > thread.messages.length) {
         markArrival(updated.messages[updated.messages.length - 1]);
       }
-      setThread(current => {
-        if (DEMO || current === thread) return updated;
-        if (current.state === 'accepted') return current;
-        return { ...updated, messages: current.messages };
-      });
+      setThread(current => DEMO ? updated : mergeThread(current, updated));
       setAsk(false);
     } catch {
-      Alert.alert('לא הצלחנו לעדכן את הבקשה', 'כדאי לנסות שוב בעוד רגע.');
+      Alert.alert('Couldn’t update the request', 'Try again in a moment.');
     } finally {
       setBusy(false);
     }
@@ -228,7 +222,7 @@ export default function Direct({ navigation, route }) {
       }
       setValue('');
     } catch {
-      Alert.alert('ההודעה לא נשלחה', 'כדאי לבדוק את החיבור ולנסות שוב.');
+      Alert.alert('Message not sent', 'Check your connection and try again.');
     } finally {
       setBusy(false);
     }
@@ -274,7 +268,7 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center' },
   inputGroup: { flex: 1, flexDirection: 'row', minHeight: 49, alignItems: 'center', gap: 12,
     paddingHorizontal: 15, backgroundColor: C.white, borderColor: '#E3E3EE', borderWidth: 1, borderRadius: 25 },
-  input: { flex: 1, fontSize: 16, textAlign: 'right', writingDirection: 'rtl', minHeight: 47, maxHeight: 114,
+  input: { flex: 1, fontSize: 16, textAlign: 'left', writingDirection: 'ltr', minHeight: 47, maxHeight: 114,
     paddingVertical: 8, textAlignVertical: 'center', includeFontPadding: false, color: C.ink },
   emoji: { flexDirection: 'row', paddingVertical: 12, justifyContent: 'space-around' },
 });
