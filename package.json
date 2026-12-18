@@ -9,11 +9,11 @@
     "android:local": "adb reverse tcp:5001 tcp:5001 && adb reverse tcp:8090 tcp:8090 && EXPO_PUBLIC_API_URL=http://127.0.0.1:5001 expo run:android --port 8090",
     "start:local": "adb reverse tcp:5001 tcp:5001 && adb reverse tcp:8090 tcp:8090 && EXPO_PUBLIC_API_URL=http://127.0.0.1:5001 expo start --localhost --port 8090 --clear",
     "ios": "expo run:ios",
+    "ios:local": "EXPO_PUBLIC_API_URL=http://127.0.0.1:5001 expo run:ios --port 8090",
     "web": "expo start --web",
     "test": "jest --runInBand"
   },
   "dependencies": {
-    "@expo-google-fonts/heebo": "^0.4.2",
     "@expo-google-fonts/manrope": "^0.4.3",
     "@react-native-async-storage/async-storage": "2.1.2",
     "@react-native-picker/picker": "2.11.1",

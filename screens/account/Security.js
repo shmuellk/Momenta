@@ -8,9 +8,9 @@ import auth from '../../models/authModel';
 import users from '../../models/userModel';
 import { CurrentPassword, ErrorNote, Footer, styles as s, useAction } from './controls';
 
-const securityTitle = 'אימות דו־שלבי';
+const securityTitle = 'Two-step verification';
 const validCode = code => /^\d{6}$/.test(code);
-const invalidCode = 'יש להזין את שש הספרות המוצגות באפליקציית האימות.';
+const invalidCode = 'Enter the six digits from your authenticator app.';
 
 function Intro({ title, children, success = false }) {
   return (
@@ -26,7 +26,7 @@ function Intro({ title, children, success = false }) {
 
 function AuthenticatorCode({ code, onChange, submit, busy }) {
   return (
-    <Field label="קוד מאפליקציית האימות" ltr keyboardType="number-pad"
+    <Field label="Authenticator code" keyboardType="number-pad"
       autoComplete="one-time-code" value={code} maxLength={8} editable={!busy}
       inputStyle={{ textAlign: 'center', letterSpacing: 6, fontSize: 22 }}
       onChangeText={text => onChange(text.replace(/\D/g, '').slice(0, 6))} onSubmitEditing={submit} />
@@ -44,19 +44,19 @@ function FactorForm({ busy, error, setError, onConfirm, label, children }) {
   const submit = () => {
     const value = code.replace(/[\s-]/g, '').toUpperCase();
     if (!backup && !validCode(value)) return setError(invalidCode);
-    if (backup && !/^[0-9A-F]{20}$/.test(value)) return setError('יש להזין קוד גיבוי מלא.');
+    if (backup && !/^[0-9A-F]{20}$/.test(value)) return setError('Enter the full backup code.');
     return onConfirm(value);
   };
   return (
     <>
       {children}
       {backup
-        ? <Field label="קוד גיבוי חד־פעמי" ltr autoCorrect={false} autoCapitalize="characters"
+        ? <Field label="Single-use backup code" autoCorrect={false} autoCapitalize="characters"
             value={code} onChangeText={change} autoComplete="off" editable={!busy}
             placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" onSubmitEditing={submit} />
         : <AuthenticatorCode code={code} onChange={change} submit={submit} busy={busy} />}
       <ErrorNote message={error} />
-      <Button kind="quiet" disabled={busy} label={backup ? 'שימוש באפליקציית האימות' : 'שימוש בקוד גיבוי'}
+      <Button kind="quiet" disabled={busy} label={backup ? 'Use your authenticator app' : 'Use a backup code'}
         onPress={() => { change(''); setBackup(!backup); }} />
       <Footer label={label} onPress={submit} busy={busy} />
     </>
@@ -72,7 +72,7 @@ export function LoginFactor({ challengeId, retry }) {
       const { user, token } = await users.completeLogin(challengeId, code);
       await signIn(user, token);
     } catch (err) {
-      if (err.response?.status === 410) return retry('תוקף הבקשה פג. יש להיכנס מחדש עם הסיסמה.');
+      if (err.response?.status === 410) return retry('This request expired. Sign in again with your password.');
       throw err;
     }
   });
@@ -80,10 +80,10 @@ export function LoginFactor({ challengeId, retry }) {
     <Page scroll>
       <TopBar title={securityTitle} back={!busy} onBack={() => retry()} />
       <View style={s.content}>
-        <Intro title="עוד שלב אחד לכניסה">
-          יש להזין את הקוד שמופיע כעת עבור Momenta באפליקציית האימות. אם הקוד כבר נוצל, יש להמתין לקוד הבא.
+        <Intro title="One more step">
+          Enter the current Momenta code from your authenticator app. If you’ve used it already, wait for the next one.
         </Intro>
-        <FactorForm label="אימות וכניסה" busy={busy} error={error} setError={setError} onConfirm={verify} />
+        <FactorForm label="Verify and sign in" busy={busy} error={error} setError={setError} onConfirm={verify} />
       </View>
     </Page>
   );
@@ -93,24 +93,24 @@ function RecoveryCodes({ codes, navigation }) {
   const finish = React.useRef(false);
   usePreventRemove(true, ({ data }) => {
     if (finish.current) return navigation.dispatch(data.action);
-    Alert.alert('קודי הגיבוי נשמרו?', 'לאחר היציאה מהמסך לא ניתן להציג אותם שוב.', [
-      { text: 'חזרה לקודים', style: 'cancel' },
-      { text: 'שמרתי, אפשר לצאת', onPress: () => navigation.dispatch(data.action) },
+    Alert.alert('Saved your backup codes?', 'You won’t see them again after leaving this screen.', [
+      { text: 'Back to codes', style: 'cancel' },
+      { text: 'I saved them', onPress: () => navigation.dispatch(data.action) },
     ]);
   });
   return (
     <Page scroll>
-      <TopBar title="קודי גיבוי" />
+      <TopBar title="Backup codes" />
       <View style={s.content}>
-        <Intro title="האימות הדו־שלבי פעיל" success>
-          הקודים מוצגים פעם אחת בלבד. יש לשמור אותם במקום בטוח למקרה שלא תהיה גישה לאפליקציית האימות. כל קוד מתאים לשימוש אחד.
+        <Intro title="Two-step verification is on" success>
+          Save these codes somewhere safe in case you lose access to your authenticator. They appear only once. Each code works once.
         </Intro>
         <View style={styles.codes}>
-          <T ltr center selectable size={16} weight={700} style={{ lineHeight: 36 }}>
+          <T center selectable size={16} weight={700} style={{ lineHeight: 36 }}>
             {codes.join('\n')}
           </T>
         </View>
-        <Footer label="שמרתי את הקודים" onPress={() => { finish.current = true; navigation.goBack(); }} />
+        <Footer label="I saved my codes" onPress={() => { finish.current = true; navigation.goBack(); }} />
       </View>
     </Page>
   );
@@ -132,25 +132,25 @@ function ConfirmSetup({ setup, onEnabled, onExpired }) {
   });
   return (
     <Page scroll>
-      <TopBar title="חיבור אפליקציית אימות" back={!busy} />
+      <TopBar title="Link authenticator" back={!busy} />
       <View style={s.content}>
         <T size={16} color={C.dark} style={styles.description}>
-          באפליקציית האימות מוסיפים חשבון באמצעות סריקת הקוד או הזנה ידנית של המפתח הבא.
+          In your authenticator app, add an account by scanning this QR code or entering the key below.
         </T>
         <View style={styles.pairing}>
-          <View style={styles.qr} accessibilityLabel="קוד QR לחיבור אפליקציית האימות">
+          <View style={styles.qr} accessibilityLabel="QR code for your authenticator app">
             <QRCode value={setup.uri} size={148} color={C.ink} backgroundColor={C.white} />
           </View>
-          <T ltr selectable center weight={700} size={15} numberOfLines={1} adjustsFontSizeToFit
+          <T selectable center weight={700} size={15} numberOfLines={1} adjustsFontSizeToFit
             style={{ width: '100%' }}>{setup.secret}</T>
         </View>
         <T color={C.grey} size={14} style={{ lineHeight: 22, marginBottom: 18 }}>
-          המפתח אישי. אין לשתף אותו או את קוד הסריקה.
+          Keep this key and QR code private.
         </T>
         <AuthenticatorCode code={code} onChange={value => { setCode(value); setError(''); }}
           submit={activate} busy={busy} />
         <ErrorNote message={error} />
-        <Footer busy={busy} label="הפעלת אימות דו־שלבי" onPress={activate} />
+        <Footer busy={busy} label="Turn on two-step verification" onPress={activate} />
       </View>
     </Page>
   );
@@ -164,7 +164,7 @@ export function Security({ navigation }) {
   const { busy, error, setError, run } = useAction();
   const enabled = user.twoFactorEnabled;
   const submit = code => run(async () => {
-    if (!password) return setError('יש להזין את הסיסמה הנוכחית.');
+    if (!password) return setError('Enter your current password.');
     if (enabled) {
       await auth.disable(password, code);
       setPassword('');
@@ -186,7 +186,7 @@ export function Security({ navigation }) {
   if (codes) return <RecoveryCodes codes={codes} navigation={navigation} />;
   if (setup) return <ConfirmSetup setup={setup} onEnabled={onEnabled} onExpired={() => {
     setSetup(null);
-    setError('תוקף המפתח פג. יש לאשר שוב את הסיסמה ולהוסיף מפתח חדש באפליקציית האימות.');
+    setError('This key expired. Confirm your password again, then add a new key in your authenticator app.');
   }} />;
   const passwordField = (
     <CurrentPassword value={password} editable={!busy} onChangeText={value => { setPassword(value); setError(''); }}
@@ -198,21 +198,21 @@ export function Security({ navigation }) {
       <View style={s.content}>
         {enabled ? (
           <>
-            <Intro title="האימות הדו־שלבי פעיל" success>
-              כדי לכבות את האימות יש להזין את הסיסמה ואת הקוד העדכני. הכיבוי יבטל גם את קודי הגיבוי.
+            <Intro title="Two-step verification is on" success>
+              Enter your password and a valid code to turn it off. This will also invalidate your backup codes.
             </Intro>
-            <FactorForm label="כיבוי אימות דו־שלבי" busy={busy} error={error} setError={setError} onConfirm={submit}>
+            <FactorForm label="Turn off two-step verification" busy={busy} error={error} setError={setError} onConfirm={submit}>
               {passwordField}
             </FactorForm>
           </>
         ) : (
           <>
-            <Intro title="הגנה נוספת לחשבון">
-              אחרי הזנת הסיסמה בכניסה נבקש גם קוד מאפליקציית אימות. כדי להתחיל, יש לאשר את סיסמת החשבון.
+            <Intro title="Protect your account">
+              When you sign in, you’ll also enter a code from your authenticator app. Confirm your password to get started.
             </Intro>
             {passwordField}
             <ErrorNote message={error} />
-            <Footer label="המשך לחיבור אפליקציית אימות" onPress={() => submit()} busy={busy} />
+            <Footer label="Set up authenticator" onPress={() => submit()} busy={busy} />
           </>
         )}
       </View>
@@ -222,7 +222,7 @@ export function Security({ navigation }) {
 
 const styles = StyleSheet.create({
   intro: { marginTop: 20, marginBottom: 30 },
-  symbol: { alignSelf: 'flex-end', width: 66, height: 66, borderRadius: 33, backgroundColor: C.light },
+  symbol: { alignSelf: 'flex-start', width: 66, height: 66, borderRadius: 33, backgroundColor: C.light },
   heading: { marginTop: 18, letterSpacing: -0.5, lineHeight: 39 },
   description: { marginTop: 8, lineHeight: 26 },
   codes: { backgroundColor: C.neutral, borderRadius: 20, paddingVertical: 12, paddingHorizontal: 6 },

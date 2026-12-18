@@ -16,10 +16,10 @@ function BrandHeader({ navigation }) {
   return (
     <View style={s.header}>
       <Photo src="logo" style={{ width: 38, height: 34 }} resizeMode="contain" />
-      <T ltr size={28} weight={800} color={C.dark} style={{ letterSpacing: -1.3 }}>Momenta</T>
+      <T size={28} weight={800} color={C.dark} style={{ letterSpacing: -1.3 }}>Momenta</T>
       <Pressable accessibilityRole="button" onPress={() => navigation.navigate('compose')} style={s.create} hitSlop={5}>
         <Icon name="plus" size={19} weight="bold" color={C.white} />
-        <T size={15} weight={600} color={C.white}>רגע חדש</T>
+        <T size={15} weight={600} color={C.white}>New post</T>
       </Pressable>
     </View>
   );
@@ -39,7 +39,7 @@ function Loading() {
     return () => loop.stop();
   }, [motion, opacity]);
   return (
-    <Animated.View style={{ opacity, paddingHorizontal: 18 }} accessible accessibilityLabel="טעינת הפיד">
+    <Animated.View style={{ opacity, paddingHorizontal: 18 }} accessible accessibilityLabel="Loading feed">
       {[0, 1].map(key => (
         <View key={key}>
           <View style={s.skeletonAuthor}>
@@ -62,7 +62,7 @@ export function Empty({ navigation, retry, feed = false }) {
   const leave = () => feed ? navigation.navigate('profile') : navigation.popTo('feed');
   return (
     <Page bottom={!feed} scroll contentContainerStyle={{ flexGrow: 1 }}>
-      <TopBar title={retry ? 'הפיד' : 'הרגעים שלי'} onBack={feed ? leave : undefined} />
+      <TopBar title={retry ? 'Feed' : 'My moments'} onBack={feed ? leave : undefined} />
       <View style={s.empty}>
         <View style={s.halo}>
           <View style={s.disc}><Icon name={retry ? 'wifi-slash' : 'images'} size={84} color={C.violet} /></View>
@@ -70,15 +70,15 @@ export function Empty({ navigation, retry, feed = false }) {
           <Icon name="star-four" weight="fill" size={19} color="#FA967B" style={{ position: 'absolute', right: -4, bottom: 38 }} />
         </View>
         <T center size={27} weight={800} style={{ marginTop: 47, lineHeight: 44 }}>
-          {retry ? 'לא הצלחנו לטעון את הפיד' : 'הרגע הראשון שלך'}
+          {retry ? 'Couldn’t load the feed' : 'Your first moment'}
         </T>
         <T center size={15.5} weight={400} color={C.grey} style={{ marginTop: 10, lineHeight: 26 }}>
-          {retry ? 'כדאי לבדוק את החיבור לאינטרנט ולנסות שוב.' : 'כאן יופיעו התמונות שלך אחרי הפרסום.'}
+          {retry ? 'Check your connection and try again.' : 'Your photos will appear here when you post them.'}
         </T>
       </View>
       <View style={{ paddingHorizontal: 18, paddingBottom: feed ? 12 : 36, gap: 18 }}>
-        <Button label={retry ? 'ניסיון נוסף' : 'פרסום רגע ראשון'} onPress={retry || (() => navigation.navigate('compose'))} />
-        <Button label={feed ? 'לפרופיל שלי' : 'חזרה לפיד'} kind="quiet" onPress={leave} />
+        <Button label={retry ? 'Try again' : 'Share your first moment'} onPress={retry || (() => navigation.navigate('compose'))} />
+        <Button label={feed ? 'My profile' : 'Back to feed'} kind="quiet" onPress={leave} />
       </View>
     </Page>
   );
@@ -114,8 +114,8 @@ export function Feed({ navigation }) {
       if (request.current !== token) return;
       if (page.current) {
         setStatus('ready');
-        Alert.alert('טעינת הפיד נכשלה', 'אפשר לנסות שוב.', [
-          { text: 'ביטול', style: 'cancel' }, { text: 'ניסיון נוסף', onPress: () => load(number) },
+        Alert.alert('Couldn’t load the feed', 'Please try again.', [
+          { text: 'Cancel', style: 'cancel' }, { text: 'Try again', onPress: () => load(number) },
         ]);
       } else {
         setStatus('error');
@@ -188,7 +188,7 @@ export function Comments({ navigation, route }) {
   const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState(
     DEMO && post._id === 'wave' && !post.comments.some(comment => comment.author._id === user._id)
-      ? 'בפעם הבאה אני מצטרפת!' : '',
+      ? 'Count me in next time!' : '',
   );
   const list = useRef(null);
   const enabled = !!draft.trim() && !sending;
@@ -203,7 +203,7 @@ export function Comments({ navigation, route }) {
       setDraft('');
       list.current?.scrollToOffset({ offset: 0, animated: motion });
     } catch {
-      Alert.alert('התגובה לא נשלחה', 'אפשר לנסות לשלוח אותה שוב.');
+      Alert.alert('Comment not sent', 'Try sending your comment again.');
     } finally {
       setSending(false);
     }
@@ -211,7 +211,7 @@ export function Comments({ navigation, route }) {
 
   return (
     <Page>
-      <TopBar title="תגובות" />
+      <TopBar title="Comments" />
       <Pressable style={s.summary} onPress={navigation.goBack} accessibilityRole="button">
         <Photo src={post.image} style={{ width: 82, height: 80, borderRadius: 14 }} />
         <View style={{ flex: 1, gap: 4 }}>
@@ -220,11 +220,11 @@ export function Comments({ navigation, route }) {
         </View>
       </Pressable>
       <View style={s.countRow}>
-        <T size={18} weight={700}>{comments.length} תגובות</T>
+        <T size={18} weight={700}>{comments.length} {comments.length === 1 ? 'comment' : 'comments'}</T>
         {!!sent && (
           <View style={s.ack} accessibilityLiveRegion="polite">
             <Icon name="check-circle" weight="fill" size={20} color={C.violet} />
-            <T size={14} weight={600} color={C.violet}>התגובה נשלחה</T>
+            <T size={14} weight={600} color={C.violet}>Comment posted</T>
           </View>
         )}
       </View>
@@ -233,7 +233,7 @@ export function Comments({ navigation, route }) {
         data={comments}
         contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 8 }}
         keyExtractor={(item, index) => item._id || String(index)}
-        ListEmptyComponent={<T color={C.grey} center style={{ paddingVertical: 36 }}>עדיין אין תגובות</T>}
+        ListEmptyComponent={<T color={C.grey} center style={{ paddingVertical: 36 }}>No comments yet</T>}
         keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
           <View style={[s.comment, sent === item && s.highlight]}>
@@ -252,11 +252,11 @@ export function Comments({ navigation, route }) {
         <View style={[s.inputShell, !!draft && s.filled]}>
           <Avatar src={user.profileImage} size={33} />
           <TextInput
-            accessibilityLabel="הוספת תגובה"
+            accessibilityLabel="Add a comment"
             style={s.input}
             value={draft}
             onChangeText={value => { setDraft(value); setSent(null); }}
-            placeholder="הוספת תגובה…"
+            placeholder="Add a comment…"
             placeholderTextColor={C.grey}
             editable={!sending}
             onSubmitEditing={send}
@@ -264,7 +264,7 @@ export function Comments({ navigation, route }) {
           />
         </View>
         <Pressable
-          accessibilityRole="button" accessibilityLabel="שליחת תגובה" disabled={!enabled}
+          accessibilityRole="button" accessibilityLabel="Post comment" disabled={!enabled}
           onPress={send} style={[s.send, !enabled && { backgroundColor: C.neutral }]}>
           {sending ? <ActivityIndicator color={C.violet} /> : (
             <Icon name="paper-plane-tilt" size={25} weight="fill" color={enabled ? C.white : C.grey} />
@@ -276,26 +276,26 @@ export function Comments({ navigation, route }) {
 }
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8 },
-  header: { flexDirection: 'row-reverse', alignItems: 'center', paddingHorizontal: 18, minHeight: 48, gap: 9, marginTop: 5, marginBottom: 21 },
-  create: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 7, minWidth: 108, minHeight: 39, borderRadius: 20, backgroundColor: C.violet, marginRight: 'auto' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, minHeight: 48, gap: 9, marginTop: 5, marginBottom: 21 },
+  create: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, minWidth: 108, minHeight: 39, borderRadius: 20, backgroundColor: C.violet, marginLeft: 'auto' },
   separator: { height: 18, borderTopWidth: 1, borderColor: C.border },
-  skeletonAuthor: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12 },
+  skeletonAuthor: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   skeletonFace: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.border },
-  placeholder: { alignSelf: 'flex-end', borderRadius: 9, backgroundColor: C.border },
+  placeholder: { alignSelf: 'flex-start', borderRadius: 9, backgroundColor: C.border },
   skeletonPhoto: { backgroundColor: C.neutral, borderRadius: 24, width: '100%', aspectRatio: 354 / 350, marginTop: 15 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 18 },
   halo: { width: 204, height: 204, borderRadius: 102, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F7F4FF' },
   disc: { width: 162, height: 162, borderRadius: 81, alignItems: 'center', justifyContent: 'center', backgroundColor: C.light },
-  summary: { marginHorizontal: 18, marginTop: 5, minHeight: 100, backgroundColor: C.neutral, borderRadius: 20, padding: 10, flexDirection: 'row-reverse', alignItems: 'center', gap: 13 },
-  countRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, minHeight: 62 },
+  summary: { marginHorizontal: 18, marginTop: 5, minHeight: 100, backgroundColor: C.neutral, borderRadius: 20, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 13 },
+  countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, minHeight: 62 },
   ack: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  comment: { flexDirection: 'row-reverse', gap: 13, paddingHorizontal: 10, paddingTop: 10, minHeight: 80, marginBottom: 8 },
+  comment: { flexDirection: 'row', gap: 13, paddingHorizontal: 10, paddingTop: 10, minHeight: 80, marginBottom: 8 },
   body: { flex: 1, borderBottomWidth: 1, borderColor: C.border, paddingBottom: 12 },
   highlight: { backgroundColor: '#F4F1FF', borderRadius: 18 },
-  composer: { flexDirection: 'row-reverse', alignItems: 'center', paddingHorizontal: 18, paddingTop: 22, paddingBottom: 16, gap: 10, borderTopWidth: 1, borderColor: C.border },
-  inputShell: { flex: 1, flexDirection: 'row-reverse', paddingHorizontal: 9, alignItems: 'center', gap: 10, minHeight: 49, borderRadius: 25, borderWidth: 1, borderColor: C.neutral, backgroundColor: C.neutral },
+  composer: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingTop: 22, paddingBottom: 16, gap: 10, borderTopWidth: 1, borderColor: C.border },
+  inputShell: { flex: 1, flexDirection: 'row', paddingHorizontal: 9, alignItems: 'center', gap: 10, minHeight: 49, borderRadius: 25, borderWidth: 1, borderColor: C.neutral, backgroundColor: C.neutral },
   filled: { borderColor: '#DACFFA', backgroundColor: C.white },
-  input: { flex: 1, fontFamily: font(400), fontSize: 15.5, includeFontPadding: false, color: C.ink, textAlign: 'right', writingDirection: 'rtl', minHeight: 47, paddingVertical: 0 },
+  input: { flex: 1, fontFamily: font(400), fontSize: 15.5, includeFontPadding: false, color: C.ink, textAlign: 'left', writingDirection: 'ltr', minHeight: 47, paddingVertical: 0 },
   send: { width: 49, height: 49, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: C.violet },
 });

@@ -80,13 +80,69 @@ test('publishing updates the feed and the right profile only', async () => {
 });
 
 test('a direct message survives reopening and clears the unread counter', async () => {
-  const [noa] = await chat.search('dana', 'נועה');
+  const [noa] = await chat.search('dana', 'Noa');
+  expect(noa).toMatchObject({ name: 'Noa Levi', userName: 'noa.levy' });
   const thread = await chat.open('dana', { targetUser: noa });
   await chat.send('dana', thread.id, 'נדבר מחר');
   const reopened = await chat.open('dana', { chatId: thread.id });
   expect(reopened.messages.at(-1)).toMatchObject({ mine: true, text: 'נדבר מחר' });
   expect(reopened.unread).toBe(0);
   expect(chat.subscribe('dana', thread.id)).toBeNull();
+});
+
+test('an older offline demo keeps user edits and only refreshes built-in copy', async () => {
+  const { user } = await users.login(demoLogin);
+  const text = 'טקסט שלי';
+  await users.updateUser({ userId: user._id, name: text });
+  const [wave] = (await getFeed(user)).posts;
+  await toggleLike(user, wave);
+  await addComment(user, wave._id, text);
+  const own = await createPost(user, 40, text);
+  const key = 'momenta:demo:posts:v1:dana';
+  const saved = JSON.parse(await AsyncStorage.getItem(key));
+  const sample = saved.find(post => post._id === 'wave');
+  sample.text = 'כיתוב הדגמה';
+  sample.comments[0].text = 'תגובת הדגמה';
+  await AsyncStorage.setItem(key, JSON.stringify(saved));
+
+  const restored = await users.getUser('dana');
+  expect(restored.name).toBe(text);
+  const { posts } = await getFeed(restored);
+  expect(posts[0]).toMatchObject({ _id: own._id, text });
+  const post = posts.find(item => item._id === 'wave');
+  expect(post).toMatchObject({ liked: false, likes: wave.likes - 1, text: wave.text });
+  expect(post.comments.some(item => item.text === text)).toBe(true);
+  expect(post.comments.find(item => item._id === 'wave-0').text).toBe('The last wave is always the best.');
+});
+
+test('a legacy demo account and contact keep their identifiers when names are translated', async () => {
+  await users.updateUser({ userId: 'dana', name: 'דנה רז', userName: 'dana.custom' });
+  const { user } = await users.login(demoLogin);
+  expect(user).toMatchObject({ _id: 'dana', name: 'Dana Raz', userName: 'dana.custom' });
+  const [yael] = await chat.search('dana', 'yael');
+  const room = await chat.open('dana', { targetUser: { ...yael, name: 'יעל רום' } });
+  const reopened = await chat.open('dana', { chatId: room.id });
+  expect(reopened.partner).toMatchObject({ _id: 'yael', name: 'Yael Rom' });
+});
+
+test('older demo chats keep real messages and privacy when refreshing sample conversations', async () => {
+  const key = 'momenta:demo:chats:v1:dana';
+  const text = 'נדבר מחר';
+  await chat.send('dana', 'direct-noa', text);
+  const stored = JSON.parse(await AsyncStorage.getItem(key));
+  const direct = stored.threads.find(thread => thread.id === 'direct-noa');
+  direct.partner.name = 'נועה לוי';
+  direct.messages[0].text = 'איך הייתה הגלישה אתמול?';
+  stored.threads.find(thread => thread.id === 'hidden').messages[0].text = 'שאלה';
+  await AsyncStorage.setItem(key, JSON.stringify(stored));
+
+  const room = await chat.open('dana', { chatId: direct.id });
+  expect(room.partner.name).toBe('Noa Levi');
+  expect(room.messages[0].text).toBe('How was the surf yesterday?');
+  expect(room.messages.at(-1)).toMatchObject({ text, mine: true });
+  const hidden = await chat.open('dana', { chatId: 'hidden' });
+  expect(hidden.messages[0].text).toBe('First thing you do on vacation?');
+  expect(hidden.partner).toBeFalsy();
 });
 
 test('consent is required and declining keeps the room anonymous after reopening', async () => {

@@ -15,6 +15,8 @@ import {
 import { LoginFactor } from './Security';
 
 const Registration = createContext(null);
+// The API and existing accounts store these exact values.
+const genderOptions = [['נקבה', 'Female'], ['זכר', 'Male']];
 const initialDraft = {
   name: '', userName: '', phone: '', email: '', password: '',
   profileImage: DEMO ? 32 : null, gender: DEMO ? 'נקבה' : '',
@@ -56,7 +58,7 @@ function WelcomeCollage({ compact }) {
       </Enter>
       <Enter style={[s.row, styles.bubble]} delay={340} duration={440} fromScale={0.74} fromY={9} fromAngle={-3}>
         <Avatar src={32} size={33} />
-        <T weight={700} color={C.dark}>מי בא לים?</T>
+        <T weight={700} color={C.dark}>Beach day?</T>
       </Enter>
     </View>
   );
@@ -70,19 +72,19 @@ export function Welcome({ navigation }) {
     <Page scroll contentContainerStyle={s.content}>
       <View style={[s.row, styles.brand, compact && { marginTop: 10, marginBottom: 18 }]}>
         <Photo src="logo" style={{ width: 40, height: 36 }} resizeMode="contain" />
-        <T ltr weight={800} size={28} color={C.dark} style={{ letterSpacing: -1.3 }}>Momenta</T>
+        <T weight={800} size={28} color={C.dark} style={{ letterSpacing: -1.3 }}>Momenta</T>
       </View>
       <WelcomeCollage compact={compact} />
       <View style={{ marginTop: compact ? 24 : 31, marginHorizontal: -6 }}>
-        <T center weight={800} size={38} style={styles.headline}>משתפים רגע.</T>
-        <T center weight={800} size={38} color={C.violet} style={styles.headline}>מתחילים שיחה.</T>
+        <T center weight={800} size={32} numberOfLines={1} adjustsFontSizeToFit style={styles.headline}>Share a moment.</T>
+        <T center weight={800} size={32} numberOfLines={1} adjustsFontSizeToFit color={C.violet} style={styles.headline}>Start a conversation.</T>
       </View>
       <T center weight={400} color={C.grey} style={{ lineHeight: 25, marginTop: compact ? 14 : 20 }}>
-        אפשר לפרסם תמונה או לדבר בעילום שם.{`\n`}את הפרופילים חושפים רק בהסכמה הדדית.
+        Post a photo or chat anonymously.{`\n`}Share profiles when you both agree.
       </T>
       <View style={[s.footer, compact ? { paddingTop: 14, paddingBottom: 12 } : { paddingBottom: 34 }]}>
-        <Button label="יצירת חשבון" onPress={() => navigation.navigate('identity')} />
-        <Button label="כבר יש לי חשבון" kind="secondary" style={{ marginTop: 13 }}
+        <Button label="Create account" onPress={() => navigation.navigate('identity')} />
+        <Button label="I already have an account" kind="secondary" style={{ marginTop: 13 }}
           onPress={() => navigation.navigate('login')} />
       </View>
     </Page>
@@ -117,10 +119,10 @@ export function Login({ navigation, route }) {
       if (!active) return;
       setEmail(value => value === demoLogin.email ? sample.email : value);
       setPassword(value => value === demoLogin.password ? sample.password : value);
-    }).catch(() => setError('לא הצלחנו לקרוא את חשבון ההדגמה.'));
+    }).catch(() => setError('Couldn’t load the demo account.'));
     return () => { active = false; };
   }, [setError]);
-  const invalid = 'המייל או הסיסמה שגויים. אפשר לנסות שוב.';
+  const invalid = 'Incorrect email or password. Try again.';
   const login = () => run(async () => {
     if (!validEmail(cleanEmail(email)) || !password) return setError(invalid);
     const result = await userModel.login({ email: cleanEmail(email), password });
@@ -140,19 +142,19 @@ export function Login({ navigation, route }) {
 
   return (
     <Page scroll>
-      <TopBar title="כניסה לחשבון" />
+      <TopBar title="Sign in" />
       <View style={s.content}>
         <LoginArt compact={tight} />
-        <T center weight={800} size={32} style={{ lineHeight: 47, marginTop: tight ? 4 : 11, letterSpacing: -0.6 }}>טוב שחזרת</T>
-        <T center weight={400} color={C.grey} style={{ marginTop: 6, lineHeight: 26 }}>נמשיך מאיפה שעצרנו?</T>
+        <T center weight={800} size={32} style={{ lineHeight: 47, marginTop: tight ? 4 : 11, letterSpacing: -0.6 }}>Welcome back</T>
+        <T center weight={400} color={C.grey} style={{ marginTop: 6, lineHeight: 26 }}>Ready to pick up where you left off?</T>
         <EmailField value={email} onChangeText={v => { setError(''); setEmail(v); }} style={{ marginTop: tight ? 16 : 34 }} />
-        <Field label="סיסמה" icon="lock-key" ltr error={error === invalid} style={s.next}
+        <Field label="Password" icon="lock-key" error={error === invalid} style={s.next}
           secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="password"
           value={password} onChangeText={v => { setError(''); setPassword(v); }} onSubmitEditing={login} />
         <ErrorNote message={error} />
-        <Footer label={error === invalid ? 'חזרה לתיקון הפרטים' : 'כניסה לחשבון'} busy={busy}
+        <Footer label={error === invalid ? 'Edit sign-in details' : 'Sign in'} busy={busy}
           onPress={error === invalid ? () => setError('') : login}
-          second="אין לי חשבון, להרשמה" onSecond={() => navigation.navigate('identity')} />
+          second="New here? Create an account" onSecond={() => navigation.navigate('identity')} />
       </View>
     </Page>
   );
@@ -161,14 +163,14 @@ export function Login({ navigation, route }) {
 function Step({ n, title, description, mascot, children }) {
   return (
     <Page scroll>
-      <TopBar title="יצירת חשבון" />
+      <TopBar title="Create account" />
       <View style={s.content}>
         <View style={[s.row, { gap: 10, marginTop: 7 }]}>
           {[1, 2, 3, 4].map(i => <View key={i} style={{
             flex: 1, height: 5, borderRadius: 3, backgroundColor: i <= n ? C.violet : '#EAE9F2',
           }} />)}
         </View>
-        <T size={14} weight={600} color={C.violet} style={{ marginTop: 9, lineHeight: 22 }}>שלב {n} מתוך 4</T>
+        <T size={14} weight={600} color={C.violet} style={{ marginTop: 9, lineHeight: 22 }}>Step {n} of 4</T>
         <View style={{ marginTop: 14 }}>
           {!!mascot && <>
             <Mascot name={mascot} size={61} style={{ position: 'absolute', left: -1, top: -18 }} />
@@ -190,20 +192,20 @@ export function Identity({ navigation }) {
   const next = () => {
     const name = draft.name.trim();
     const userName = draft.userName.trim().replace(/^@/, '');
-    if (!name || !userName) return setError('יש למלא שם מלא ושם משתמש.');
-    if (draft.phone.length !== 10) return setError('יש להזין מספר טלפון בן עשר ספרות.');
+    if (!name || !userName) return setError('Enter your full name and username.');
+    if (draft.phone.length !== 10) return setError('Enter a 10-digit phone number.');
     setError('');
     setDraft({ ...draft, name, userName });
     navigation.navigate('avatar');
   };
   return (
-    <Step n={1} title="נעים להכיר" description="נתחיל בשם שלך ובפרטים ליצירת קשר." mascot="violet">
-      <Field label="שם מלא" icon="user" placeholder="דנה רז" style={{ marginTop: 34 }}
+    <Step n={1} title="Nice to meet you" description="Start with your name and contact details." mascot="violet">
+      <Field label="Full name" icon="user" placeholder="Dana Raz" style={{ marginTop: 34 }}
         value={draft.name} onChangeText={v => set('name', v)} maxLength={80} autoComplete="name" />
       <UserNameField value={draft.userName} onChangeText={v => set('userName', v)} style={s.next} />
       <PhoneField value={draft.phone} onChangeText={v => set('phone', v)} style={s.next} onSubmitEditing={next} />
       <ErrorNote message={error} />
-      <Footer label="המשך לפרופיל" onPress={next} second="כבר יש לי חשבון"
+      <Footer label="Continue to profile" onPress={next} second="I already have an account"
         onSecond={() => navigation.replace('login')} style={{ paddingBottom: 22 }} />
     </Step>
   );
@@ -216,14 +218,14 @@ export function AvatarSetup({ navigation }) {
   const [chooser, setChooser] = useState(false);
   const [error, setError] = useState('');
   const next = () => {
-    if (!draft.profileImage) return setError('יש לבחור תמונת פרופיל.');
-    if (!draft.gender) return setError('יש לבחור מגדר.');
+    if (!draft.profileImage) return setError('Choose a profile photo.');
+    if (!draft.gender) return setError('Select a gender.');
     setError('');
     navigation.navigate('credentials');
   };
   return (
-    <Step n={2} title="הפרופיל שלך" description="כדאי לבחור תמונה שקל לזהות אותך בה.">
-      <Pressable accessibilityRole="button" accessibilityLabel="בחירת תמונה" onPress={() => setChooser(true)}
+    <Step n={2} title="Your profile" description="Choose a photo people will recognize.">
+      <Pressable accessibilityRole="button" accessibilityLabel="Choose a photo" onPress={() => setChooser(true)}
         style={{ width: 194, height: 156, alignSelf: 'center', marginTop: 21 }}>
         <View style={styles.avatarRing}>
           <Avatar src={draft.profileImage} size={134} />
@@ -237,13 +239,13 @@ export function AvatarSetup({ navigation }) {
         <PhotoChooser src={draft.profileImage} onClose={() => setChooser(false)}
           onPick={uri => { set('profileImage', uri); setChooser(false); }} />
       </Modal>
-      <T weight={600} size={15} style={{ marginTop: 24, lineHeight: 25 }}>מגדר</T>
+      <T weight={600} size={15} style={{ marginTop: 24, lineHeight: 25 }}>Gender</T>
       <View style={[s.row, { marginTop: 9, gap: 12 }]}>
-        {['נקבה', 'זכר'].map(label => {
-          const chosen = draft.gender === label;
+        {genderOptions.map(([value, label]) => {
+          const chosen = draft.gender === value;
           return (
-            <Pressable key={label} accessibilityRole="radio" accessibilityState={{ checked: chosen }}
-              style={[s.row, styles.option, chosen && styles.active]} onPress={() => set('gender', label)}>
+            <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: chosen }}
+              style={[s.row, styles.option, chosen && styles.active]} onPress={() => set('gender', value)}>
               <T weight={chosen ? 700 : 500} color={chosen ? C.violet : C.ink}>{label}</T>
               {chosen ? <Icon name="check-circle" weight="fill" color={C.violet} /> : <View style={styles.radio} />}
             </Pressable>
@@ -253,12 +255,12 @@ export function AvatarSetup({ navigation }) {
       <View style={[s.row, styles.note, compact && { marginTop: 20 }]}>
         <Mascot size={56} />
         <View style={{ flex: 1 }}>
-          <T size={14.5} color={C.dark}>בשיחה אנונימית השם והתמונה מוסתרים</T>
-          <T size={14.5} weight={400} color={C.grey}>עד ששניכם בוחרים להיחשף.</T>
+          <T size={14.5} color={C.dark}>Your name and photo stay hidden</T>
+          <T size={14.5} weight={400} color={C.grey}>until you both agree to share.</T>
         </View>
       </View>
       <ErrorNote message={error} />
-      <Footer label="המשך לפרטי הכניסה" onPress={next} style={{ paddingBottom: 88 }} />
+      <Footer label="Continue to sign-in details" onPress={next} style={{ paddingBottom: 88 }} />
     </Step>
   );
 }
@@ -269,21 +271,21 @@ export function Credentials({ navigation }) {
   const { busy, error, setError, run } = useAction();
   const register = () => run(async () => {
     const email = cleanEmail(draft.email);
-    if (!validEmail(email)) return setError('יש להזין כתובת מייל תקינה.');
+    if (!validEmail(email)) return setError('Enter a valid email address.');
     const problem = passwordProblem(draft.password, confirm);
     if (problem) return setError(problem);
     set('email', email);
     const result = await authModel.register({ ...draft, email });
-    if (!result.ok) return setError(result.duplicate ? duplicateMessage : 'לא הצלחנו לשלוח את הקוד. אפשר לנסות שוב.');
+    if (!result.ok) return setError(result.duplicate ? duplicateMessage : 'Couldn’t send the code. Please try again.');
     navigation.navigate('verify');
   });
   return (
-    <Step n={3} title="פרטי הכניסה שלך" description={DEMO ? 'במצב הדגמה יש להזין פרטים לדוגמה בלבד.' : 'לכתובת הזו נשלח את קוד האימות.'} mascot="peach">
+    <Step n={3} title="Sign-in details" description={DEMO ? 'Use fictional details for this demo.' : 'We’ll email your verification code here.'} mascot="peach">
       <EmailField value={draft.email} onChangeText={v => set('email', v)} style={{ marginTop: 34, marginBottom: 18 }} />
       <NewPasswordFields password={draft.password} setPassword={v => set('password', v)}
         confirm={confirm} setConfirm={setConfirm} onSubmit={register} />
       <ErrorNote message={error} />
-      <Footer label="שליחת קוד אימות" onPress={register} busy={busy} style={{ paddingBottom: 88 }} />
+      <Footer label="Send verification code" onPress={register} busy={busy} style={{ paddingBottom: 88 }} />
     </Step>
   );
 }
@@ -299,11 +301,11 @@ function CodeEntry({ code, setCode, onSubmit }) {
         {Array.from({ length: pinLength }, (_, i) => (
           <View key={i} style={[s.centered, styles.cell, !DEMO && { borderRadius: 14 },
             Math.min(code.length, pinLength - 1) === i && styles.focused]}>
-            <T ltr size={DEMO ? 32 : 26} weight={700} color={C.dark}>{code[i] || ''}</T>
+            <T size={DEMO ? 32 : 26} weight={700} color={C.dark}>{code[i] || ''}</T>
           </View>
         ))}
       </View>
-      <TextInput accessibilityLabel="קוד אימות" keyboardType="number-pad" autoComplete="one-time-code"
+      <TextInput accessibilityLabel="Verification code" keyboardType="number-pad" autoComplete="one-time-code"
         maxLength={pinLength} value={code} onChangeText={v => setCode(v.replace(/\D/g, ''))} caretHidden
         style={[StyleSheet.absoluteFill, { color: 'transparent' }]} onSubmitEditing={onSubmit} />
     </View>
@@ -328,29 +330,29 @@ export function Verify({ navigation }) {
     setCode('');
   });
   const verify = () => run(async () => {
-    if (code.length !== pinLength) return setError(DEMO ? 'יש להזין ארבע ספרות.' : 'יש להזין שש ספרות.');
+    if (code.length !== pinLength) return setError(DEMO ? 'Enter all four digits.' : 'Enter all six digits.');
     const result = await authModel.verify(draft, code);
-    if (result.expired) return setError('תוקף הקוד פג או שמספר הניסיונות הסתיים. יש לחזור לפרטי הכניסה ולבקש קוד חדש.');
-    if (!result.ok) return setError(result.duplicate ? duplicateMessage : 'הקוד שגוי או פג תוקף. אפשר לנסות שוב.');
+    if (result.expired) return setError('Your code expired or you ran out of attempts. Go back and request a new code.');
+    if (!result.ok) return setError(result.duplicate ? duplicateMessage : 'This code is invalid or expired. Try again.');
     setDraft(initialDraft);
     if (result.data.user) return signIn(result.data.user, result.data.token);
     navigation.reset({ index: 1, routes: [{ name: 'welcome' }, { name: 'login', params: { email: draft.email } }] });
   });
 
   return (
-    <Step n={4} title="מה הקוד שקיבלת?" description={DEMO ? `קוד ההדגמה הוא ${demoCode}. לא יישלח מייל.` : 'שלחנו במייל קוד בן שש ספרות. הקוד תקף לחמש דקות.'}>
+    <Step n={4} title="Enter your code" description={DEMO ? `Use ${demoCode} for this demo. No email will be sent.` : 'Check your email for a six-digit code. It expires in five minutes.'}>
       <View style={[s.row, styles.address]}>
         <View style={[s.centered, styles.iconDisc]}><Icon name="envelope-simple" color={C.violet} /></View>
-        <T ltr size={15} weight={700} color={C.dark} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
-          style={{ flex: 1, marginHorizontal: 13, textAlign: 'right' }}>{draft.email}</T>
-        <Button label="שינוי" kind="quiet" onPress={navigation.goBack} style={{ width: 60 }} />
+        <T size={15} weight={700} color={C.dark} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
+          style={{ flex: 1, marginHorizontal: 13, textAlign: 'left' }}>{draft.email}</T>
+        <Button label="Edit" kind="quiet" onPress={navigation.goBack} style={{ width: 60 }} />
       </View>
       <CodeEntry code={code} setCode={value => { setError(''); setCode(value); }} onSubmit={verify} />
       {seconds > 0
-        ? <T center weight={400} size={15} color={C.grey} style={{ marginTop: 24 }}>אפשר לבקש קוד חדש בעוד {seconds} שניות</T>
-        : <Button label="שליחת קוד חדש" kind="quiet" onPress={resend} disabled={busy} style={{ marginTop: 10 }} />}
+        ? <T center weight={400} size={15} color={C.grey} style={{ marginTop: 24 }}>Resend code in {seconds}s</T>
+        : <Button label="Resend code" kind="quiet" onPress={resend} disabled={busy} style={{ marginTop: 10 }} />}
       <ErrorNote message={error} />
-      <Footer label="אימות וכניסה" busy={busy} onPress={verify} style={{ paddingBottom: 88 }} />
+      <Footer label="Verify and sign in" busy={busy} onPress={verify} style={{ paddingBottom: 88 }} />
     </Step>
   );
 }
@@ -368,7 +370,7 @@ const styles = StyleSheet.create({
     position: 'absolute', top: '31.1%', left: '25.7%', height: 45, minWidth: 147, paddingHorizontal: 5,
     borderRadius: 23, borderWidth: 1, borderColor: '#F4EDE6', backgroundColor: C.white, gap: 10,
   },
-  headline: { letterSpacing: -1, lineHeight: 49 },
+  headline: { letterSpacing: -1, lineHeight: 43 },
   glow: { position: 'absolute', left: 12, top: 13, width: 180, height: 96, borderRadius: 48, backgroundColor: '#F6F4FF' },
   avatarRing: {
     alignSelf: 'center', width: 152, height: 152, padding: 4, borderRadius: 76, backgroundColor: C.white,
@@ -385,7 +387,7 @@ const styles = StyleSheet.create({
   active: { backgroundColor: C.light, borderColor: C.violet, borderWidth: 1.5 },
   radio: { width: 18, height: 18, marginLeft: 2, borderColor: '#ACABBD', borderWidth: 1.5, borderRadius: 9 },
   note: { marginTop: 33, borderRadius: 19, padding: 10, minHeight: 78, gap: 7, backgroundColor: C.neutral },
-  address: { marginTop: 20, height: 70, borderRadius: 18, paddingRight: 16, backgroundColor: C.neutral },
+  address: { marginTop: 20, height: 70, borderRadius: 18, paddingLeft: 16, backgroundColor: C.neutral },
   iconDisc: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.light },
   pin: { marginTop: 46, marginHorizontal: 14, height: 85, flexDirection: 'row' },
   cell: { flex: 1, borderRadius: 19, borderColor: '#DAD8E8', borderWidth: 1 },

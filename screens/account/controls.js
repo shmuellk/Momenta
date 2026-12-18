@@ -8,39 +8,39 @@ import { DEMO } from '../../config';
 
 export const cleanEmail = value => value.trim().toLowerCase();
 export const validEmail = value => value.length <= 254 && /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(value);
-export const duplicateMessage = 'כתובת המייל או שם המשתמש כבר בשימוש.';
-export const saveFailure = 'השינויים לא נשמרו. אפשר לנסות שוב.';
+export const duplicateMessage = 'This email or username is already in use.';
+export const saveFailure = 'Couldn’t save your changes. Please try again.';
 export const phoneDigits = value => String(value ?? '').replace(/\D/g, '');
 const displayPhone = value => phoneDigits(value).replace(/^(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3');
 
 export function passwordProblem(password, confirm) {
-  if (!password.trim()) return 'יש להזין סיסמה.';
+  if (!password.trim()) return 'Enter a password.';
   if (!DEMO) {
     const chars = Array.from(password);
-    if (chars.length < 10) return 'הסיסמה צריכה להכיל לפחות 10 תווים.';
+    if (chars.length < 10) return 'Use at least 10 characters.';
     // bcrypt limits input in bytes, which matters for Hebrew passwords.
     let bytes = 0;
     for (const char of chars) {
       const cp = char.codePointAt(0);
       bytes += cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
     }
-    if (bytes > 72) return 'הסיסמה ארוכה מדי. יש לקצר אותה.';
+    if (bytes > 72) return 'Your password is too long. Use fewer characters.';
   }
-  return password === confirm ? '' : 'הסיסמאות אינן תואמות.';
+  return password === confirm ? '' : 'Passwords don’t match.';
 }
 
 function requestProblem(error) {
   const response = error?.response;
-  if (response?.status === 429) return 'היו יותר מדי ניסיונות. יש להמתין מעט ולנסות שוב.';
-  if (response?.status === 413) return 'התמונה גדולה מדי. יש לבחור תמונה קטנה יותר.';
-  if (response?.status === 415) return 'פורמט התמונה אינו נתמך. יש לבחור תמונה אחרת.';
+  if (response?.status === 429) return 'Too many attempts. Wait a moment and try again.';
+  if (response?.status === 413) return 'This photo is too large. Choose a smaller one.';
+  if (response?.status === 415) return 'Unsupported format. Choose another photo.';
   switch (response?.data?.code) {
-    case 'INVALID_DETAILS': return 'יש לבדוק את הפרטים. שם המשתמש יכול לכלול אותיות, ספרות, נקודה, מקף וקו תחתון.';
-    case 'MAIL_UNAVAILABLE': return 'שליחת הקוד למייל נכשלה. אפשר לנסות שוב בעוד רגע.';
-    case 'INVALID_PASSWORD': return 'הסיסמה הנוכחית שגויה.';
-    case 'INVALID_CODE': return 'הקוד שגוי או כבר נוצל. אפשר לנסות קוד חדש.';
-    case 'CHALLENGE_EXPIRED': return 'תוקף הבקשה פג. יש להתחיל מחדש.';
-    default: return 'הפעולה נכשלה. אפשר לנסות שוב בעוד רגע.';
+    case 'INVALID_DETAILS': return 'Check your details. Usernames can contain letters, numbers, periods, hyphens and underscores.';
+    case 'MAIL_UNAVAILABLE': return 'Couldn’t email the code. Try again in a moment.';
+    case 'INVALID_PASSWORD': return 'Incorrect current password.';
+    case 'INVALID_CODE': return 'This code is incorrect or already used. Try a new code.';
+    case 'CHALLENGE_EXPIRED': return 'This request expired. Please start again.';
+    default: return 'Something went wrong. Try again in a moment.';
   }
 }
 
@@ -95,40 +95,40 @@ export function Footer({ onPress, label, busy, second, onSecond, color, style })
 }
 
 export function EmailField({ value, onChangeText, ...props }) {
-  return <Field label="כתובת מייל" icon="envelope-simple" value={value} onChangeText={onChangeText}
-    ltr autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address"
+  return <Field label="Email" icon="envelope-simple" value={value} onChangeText={onChangeText}
+    autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address"
     placeholder="name@example.com" {...props} />;
 }
 
 export function UserNameField({ value, onChangeText, ...props }) {
-  return <Field label="שם משתמש" icon="at" ltr value={value} onChangeText={onChangeText}
+  return <Field label="Username" icon="at" value={value} onChangeText={onChangeText}
     autoCapitalize="none" autoCorrect={false} placeholder="dana.raz" maxLength={40} {...props} />;
 }
 
 export function PhoneField({ value, onChangeText, ...props }) {
-  return <Field label="מספר טלפון" icon="phone" ltr keyboardType="phone-pad" value={displayPhone(value)}
+  return <Field label="Phone number" icon="phone" keyboardType="phone-pad" value={displayPhone(value)}
     onChangeText={text => onChangeText(phoneDigits(text).slice(0, 10))}
     autoComplete="tel" placeholder="050-000-0000" {...props} />;
 }
 
 export function CurrentPassword({ value, onChangeText, ...props }) {
-  return <Field label="סיסמה נוכחית" icon="lock-key" ltr value={value} onChangeText={onChangeText}
+  return <Field label="Current password" icon="lock-key" value={value} onChangeText={onChangeText}
     autoComplete="current-password" secureTextEntry autoCapitalize="none" autoCorrect={false} {...props} />;
 }
 
 export function NewPasswordFields({ password, setPassword, confirm, setConfirm, onSubmit }) {
   return (
     <>
-      <Field label="סיסמה" icon="lock-key" ltr value={password} onChangeText={setPassword}
-        placeholder={DEMO ? undefined : 'לפחות 10 תווים'}
+      <Field label="Password" icon="lock-key" value={password} onChangeText={setPassword}
+        placeholder={DEMO ? undefined : 'At least 10 characters'}
         autoComplete="new-password" secureTextEntry autoCapitalize="none" autoCorrect={false} />
-      <Field label="אימות סיסמה" icon="lock-key" ltr value={confirm} onChangeText={setConfirm}
+      <Field label="Confirm password" icon="lock-key" value={confirm} onChangeText={setConfirm}
         autoComplete="new-password" secureTextEntry autoCapitalize="none" autoCorrect={false}
         onSubmitEditing={onSubmit} style={styles.next} />
       {!!password && password === confirm && (
-        <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginTop: 11 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 11 }}>
           <Icon name="check-circle" size={20} weight="fill" color="#13775A" />
-          <T size={14} color="#13775A">הסיסמאות תואמות</T>
+          <T size={14} color="#13775A">Passwords match</T>
         </View>
       )}
     </>
@@ -139,7 +139,7 @@ export function Sheet({ onClose, children }) {
   const { bottom } = useSafeAreaInsets();
   return (
     <View style={styles.backdrop} accessibilityViewIsModal>
-      <Pressable accessibilityRole="button" accessibilityLabel="ביטול" style={StyleSheet.absoluteFill}
+      <Pressable accessibilityRole="button" accessibilityLabel="Cancel" style={StyleSheet.absoluteFill}
         onPress={onClose} />
       <View style={[styles.sheet, { paddingBottom: Math.max(bottom, 35) }]}>
         <View style={{ alignSelf: 'center', width: 46, height: 5, borderRadius: 3, backgroundColor: '#D9D9E3' }} />
@@ -153,7 +153,7 @@ export function PhotoChooser({ src, onClose, onPick }) {
   const { busy, run, error, setError } = useAction();
   const choose = camera => run(async () => {
     if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
-      return setError('כדי לצלם תמונה יש לאפשר גישה למצלמה בהגדרות.');
+      return setError('Allow camera access in Settings to take a photo.');
     }
     const launch = camera ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync;
     const result = await launch({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1 });
@@ -173,13 +173,13 @@ export function PhotoChooser({ src, onClose, onPick }) {
   });
   return (
     <Sheet onClose={onClose}>
-      <T size={23} weight={800} center style={{ marginTop: 15, lineHeight: 38 }}>תמונת הפרופיל שלי</T>
+      <T size={23} weight={800} center style={{ marginTop: 15, lineHeight: 38 }}>My profile photo</T>
       <Avatar src={src} size={126} style={{ alignSelf: 'center', marginTop: 16, marginBottom: 32 }} />
       <ErrorNote message={error} />
-      <Button label="בחירה מהגלריה" onPress={() => choose(false)} disabled={busy} loading={busy} />
-      <Button label="צילום תמונה" kind="secondary" onPress={() => choose(true)}
+      <Button label="Choose from library" onPress={() => choose(false)} disabled={busy} loading={busy} />
+      <Button label="Take a photo" kind="secondary" onPress={() => choose(true)}
         disabled={busy} style={{ marginTop: 13 }} />
-      <Button label="ביטול" kind="quiet" onPress={onClose} style={{ marginTop: 9 }} />
+      <Button label="Cancel" kind="quiet" onPress={onClose} style={{ marginTop: 9 }} />
     </Sheet>
   );
 }
@@ -188,11 +188,11 @@ export const styles = StyleSheet.create({
   content: { paddingHorizontal: 18, flexGrow: 1 },
   next: { marginTop: 18 },
   centered: { alignItems: 'center', justifyContent: 'center' },
-  row: { flexDirection: 'row-reverse', alignItems: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center' },
   footer: { marginTop: 'auto', paddingTop: 20, paddingBottom: 36 },
   alert: {
-    flexDirection: 'row-reverse', alignItems: 'center', gap: 9, marginTop: 14,
-    borderRadius: 14, minHeight: 48, padding: 10, paddingRight: 16, backgroundColor: '#FFF0F3',
+    flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 14,
+    borderRadius: 14, minHeight: 48, padding: 10, paddingLeft: 16, backgroundColor: '#FFF0F3',
   },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(24,19,41,0.43)' },
   sheet: {

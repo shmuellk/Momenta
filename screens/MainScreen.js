@@ -6,9 +6,9 @@ import { useMotionEnabled } from '../components/motion';
 import { useApp } from '../session';
 
 const tabs = [
-  { id: 'feed', label: 'בית', icon: 'house' },
-  { id: 'inbox', label: 'שיחות', icon: 'chats-circle' },
-  { id: 'profile', label: 'פרופיל' },
+  { id: 'feed', label: 'Home', icon: 'house' },
+  { id: 'inbox', label: 'Chats', icon: 'chats-circle' },
+  { id: 'profile', label: 'Profile' },
 ];
 
 export function withTabs(Screen) {
@@ -58,7 +58,7 @@ export function withTabs(Screen) {
               return (
                 <Pressable key={id} testID={'tab-' + id}
                   accessibilityRole="tab" accessibilityState={{ selected }}
-                  accessibilityLabel={label + (hasAlert ? ', הודעות חדשות' : '')}
+                  accessibilityLabel={label + (hasAlert ? ', new messages' : '')}
                   onPress={() => changeTab(id)}
                   style={({ pressed }) => [styles.tab, pressed && { opacity: 0.6 }]}>
                   <Animated.View style={[styles.symbol, selected && motion && tabMotion]}>
@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.white, direction: 'ltr' },
   content: { flex: 1, overflow: 'hidden' },
   bar: {
-    flexDirection: 'row-reverse', borderTopWidth: 1, borderTopColor: C.border,
+    flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.border,
     paddingHorizontal: 16, backgroundColor: C.white,
   },
   tab: { flex: 1, alignItems: 'center', height: 65, paddingTop: 6 },

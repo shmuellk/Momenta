@@ -21,7 +21,13 @@
       "softwareKeyboardLayoutMode": "resize"
     },
     "ios": {
-      "supportsTablet": true
+      "bundleIdentifier": "com.shmuell.Momenta",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
     },
     "web": {
       "favicon": "./assets/icon.png"
@@ -35,12 +41,16 @@
       [
         "expo-camera",
         {
+          "cameraPermission": "Take photos to share in your feed or use on your profile.",
+          "microphonePermission": false,
           "recordAudioAndroid": false
         }
       ],
       [
         "expo-image-picker",
         {
+          "photosPermission": "Choose a photo to share in your feed or use on your profile.",
+          "cameraPermission": "Take photos to share in your feed or use on your profile.",
           "microphonePermission": false
         }
       ],

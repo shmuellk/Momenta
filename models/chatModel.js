@@ -92,6 +92,22 @@ async function open(userId, { chatId, targetUser, hidden = false }) {
   return thread;
 }
 
+// History is append-only. A snapshot may contain a missed message and still
+// predate another message delivered by the socket while the request was in flight.
+export function mergeThread(current, snapshot) {
+  if (!current || current.id !== snapshot.id) return current;
+  const known = new Set(snapshot.messages.map(row => row.id));
+  const arrivals = current.messages.filter(row => row.id && !known.has(row.id));
+  const stale = (current.state === 'accepted' && snapshot.state !== 'accepted') ||
+    (current.state === 'declined' && snapshot.state !== 'accepted') ||
+    (snapshot.state === 'anonymous' && ['waiting', 'incoming'].includes(current.state));
+  return {
+    ...(stale ? current : snapshot),
+    messages: [...snapshot.messages, ...arrivals],
+    noticeAt: stale || current.state === snapshot.state ? current.noticeAt : snapshot.noticeAt,
+  };
+}
+
 async function match(userId, chatId) {
   if (DEMO) return demo.match(userId);
   try {
@@ -142,12 +158,23 @@ function connect(roomId, refresh) {
   const token = getToken();
   if (!token) throw new Error('Sign in required');
   const socket = io(API_URL, { forceNew: true, auth: { token } });
-  let joined = false;
-  socket.on('connect', () => {
+  let generation = 0;
+  socket.on('connect', async () => {
     if (!currentSession(socket)) return;
-    if (roomId) socket.emit('joinRoom', roomId);
-    if (joined) refresh();
-    joined = true;
+    const attempt = ++generation;
+    if (!roomId) {
+      if (attempt > 1) refresh();
+      return;
+    }
+    // Only after the server joins this socket can history close the gap
+    // between opening the room and receiving live events, including on first load.
+    let result;
+    try {
+      result = await socket.timeout(10000).emitWithAck('joinRoom', roomId);
+    } catch {
+      return;
+    }
+    if (result?.ok && attempt === generation && socket.connected && currentSession(socket)) refresh();
   });
   socket.on('connect_error', () => { if (!socket.active && currentSession(socket)) refresh(); });
   socket.on('disconnect', reason => {

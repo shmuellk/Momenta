@@ -21,14 +21,14 @@ function ProfileCard({ user, openPicture, compact }) {
         <Star x={247} y={33} size={18} color="#F18F7C" />
         <Star x={261} y={85} size={9} color="#936DFF" />
         <Star x={104} y={29} size={8} color="#F18F7C" />
-        <Pressable accessibilityRole="button" accessibilityLabel="החלפת תמונה"
+        <Pressable accessibilityRole="button" accessibilityLabel="Change photo"
           style={styles.avatarRing} onPress={openPicture}>
           <Avatar src={user.profileImage} size={106} />
           <View style={[s.centered, styles.camera]}><Icon name="camera" weight="fill" size={19} color={C.white} /></View>
         </Pressable>
       </View>
       <T center size={25} weight={800} style={{ lineHeight: 36, maxWidth: '92%' }} numberOfLines={1}>{user.name}</T>
-      <T center ltr size={15} weight={600} color={C.grey} style={{ lineHeight: 24, marginTop: 2 }} numberOfLines={1}>
+      <T center size={15} weight={600} color={C.grey} style={{ lineHeight: 24, marginTop: 2 }} numberOfLines={1}>
         @{user.userName}
       </T>
     </View>
@@ -46,8 +46,8 @@ function Gallery({ posts, navigation }) {
     return (
       <Pressable accessibilityRole="button" style={[s.centered, styles.empty]} onPress={() => navigation.navigate('empty')}>
         <Icon name="images" size={52} color={C.violet} />
-        <T size={20} weight={700} style={{ marginTop: 15 }}>עדיין אין רגעים</T>
-        <T color={C.violet} weight={600} style={{ marginTop: 6 }}>הרגע הראשון שלך</T>
+        <T size={20} weight={700} style={{ marginTop: 15 }}>No moments yet</T>
+        <T color={C.violet} weight={600} style={{ marginTop: 6 }}>Your first moment</T>
       </Pressable>
     );
   }
@@ -59,7 +59,7 @@ function Gallery({ posts, navigation }) {
           ? [i * 181, 0, posts.length === 1 ? 354 : 173, 198]
           : (mosaic[i] || [i % 3 * 120, 309 + Math.floor((i - 6) / 3) * 103, 113, 95]);
         return (
-          <Pressable key={post._id} accessibilityRole="button" accessibilityLabel={post.text || 'פתיחת רגע'}
+          <Pressable key={post._id} accessibilityRole="button" accessibilityLabel={post.text || 'Open moment'}
             onPress={() => navigation.navigate('published', { post })}
             style={{
               position: 'absolute', left: x / 354 * 100 + '%', top: y / height * 100 + '%',
@@ -90,23 +90,23 @@ export function Profile({ navigation }) {
   return (
     <Page scroll contentContainerStyle={[s.content, { paddingBottom: compact ? 8 : 20 }]}>
       <View style={[s.row, styles.top, compact && { marginBottom: 10 }]}>
-        <T size={31} weight={800} style={{ letterSpacing: -0.6 }}>הפרופיל שלי</T>
-        <Pressable accessibilityRole="button" accessibilityLabel="עריכת פרופיל" style={[s.centered, styles.gear]}
+        <T size={31} weight={800} style={{ letterSpacing: -0.6 }}>My profile</T>
+        <Pressable accessibilityRole="button" accessibilityLabel="Edit profile" style={[s.centered, styles.gear]}
           onPress={() => navigation.navigate('edit')}>
           <Icon name="gear-six" size={26} color={C.violet} />
         </Pressable>
       </View>
       <ProfileCard user={user} compact={compact} openPicture={() => navigation.navigate('picture')} />
       <View style={[s.row, styles.moments, compact && { marginTop: 12, marginBottom: 10 }]}>
-        <T size={21} weight={700}>הרגעים שלי</T>
+        <T size={21} weight={700}>My moments</T>
         <Pressable accessibilityRole="button" style={[s.row, s.centered, styles.add]} hitSlop={5}
           onPress={() => navigation.navigate('compose')}>
           <Icon name="plus" weight="bold" size={18} color={C.violet} />
-          <T size={15} weight={700} color={C.violet}>רגע חדש</T>
+          <T size={15} weight={700} color={C.violet}>New post</T>
         </Pressable>
       </View>
       {failed
-        ? <Button label="טעינת הרגעים מחדש" kind="secondary" onPress={() => setRetry(n => n + 1)} />
+        ? <Button label="Reload moments" kind="secondary" onPress={() => setRetry(n => n + 1)} />
         : <Gallery posts={posts} navigation={navigation} />}
     </Page>
   );
@@ -122,9 +122,9 @@ export function Edit({ navigation }) {
   const save = () => run(async () => {
     const userName = username.trim().replace(/^@/, '');
     const email = cleanEmail(mail);
-    if (!userName) return setError('יש להזין שם משתמש.');
-    if (!validEmail(email)) return setError('יש להזין כתובת מייל תקינה.');
-    if (phone.length !== 10) return setError('יש להזין מספר טלפון בן עשר ספרות.');
+    if (!userName) return setError('Enter a username.');
+    if (!validEmail(email)) return setError('Enter a valid email address.');
+    if (phone.length !== 10) return setError('Enter a 10-digit phone number.');
     const details = DEMO ? { userName, email, phone } : { userName, phone };
     const result = await userModel.updateUser({ userId: user._id, ...details });
     if (!result.ok) return setError(result.duplicate ? duplicateMessage : saveFailure);
@@ -134,40 +134,40 @@ export function Edit({ navigation }) {
 
   return (
     <Page scroll>
-      <TopBar title="עריכת פרופיל" />
+      <TopBar title="Edit profile" />
       <View style={s.content}>
         <Pressable accessibilityRole="button" style={[s.row, styles.changePhoto]}
           onPress={() => navigation.navigate('picture')}>
           <Avatar src={user.profileImage} size={66} />
           <View style={{ flex: 1 }}>
-            <T size={17} weight={700}>תמונת הפרופיל</T>
-            <T size={15} weight={600} color={C.violet}>החלפת תמונה</T>
+            <T size={17} weight={700}>Profile photo</T>
+            <T size={15} weight={600} color={C.violet}>Change photo</T>
           </View>
-          <Icon name="caret-left" size={22} color={C.grey} />
+          <Icon name="caret-right" size={22} color={C.grey} />
         </Pressable>
         <UserNameField value={username} onChangeText={setUsername} style={{ marginTop: compact ? 16 : 24 }} />
         <EmailField value={mail} onChangeText={setMail} style={s.next} editable={DEMO}
-          label={DEMO ? 'כתובת מייל' : 'כתובת מייל מאומתת'} icon={DEMO ? 'envelope-simple' : 'lock-key'} />
+          label={DEMO ? 'Email' : 'Verified email'} icon={DEMO ? 'envelope-simple' : 'lock-key'} />
         <PhoneField value={phone} onChangeText={setPhone} style={s.next} onSubmitEditing={save} />
         <Pressable accessibilityRole="button" style={[s.row, styles.changePass, compact && { marginTop: 12 }]} onPress={() => navigation.navigate('password')}>
           <Icon name="lock-key" color={C.violet} />
-          <T weight={600} style={{ flex: 1 }}>שינוי סיסמה</T>
-          <Icon name="caret-left" size={20} color={C.grey} />
+          <T weight={600} style={{ flex: 1 }}>Change password</T>
+          <Icon name="caret-right" size={20} color={C.grey} />
         </Pressable>
         {!DEMO && (
           <Pressable accessibilityRole="button" style={[s.row, styles.changePass, { marginTop: 0 }]}
             onPress={() => navigation.navigate('security')}>
             <Icon name="check-circle" color={C.violet} />
-            <T weight={600} style={{ flex: 1 }}>אימות דו־שלבי</T>
+            <T weight={600} style={{ flex: 1 }}>Two-step verification</T>
             <T size={14} weight={600} color={user.twoFactorEnabled ? '#13775A' : C.grey}>
-              {user.twoFactorEnabled ? 'פעיל' : 'כבוי'}
+              {user.twoFactorEnabled ? 'On' : 'Off'}
             </T>
-            <Icon name="caret-left" size={20} color={C.grey} />
+            <Icon name="caret-right" size={20} color={C.grey} />
           </Pressable>
         )}
         <View style={{ height: 1, marginTop: 13, backgroundColor: C.border }} />
         <ErrorNote message={error} />
-        <Footer label="שמירת שינויים" busy={busy} onPress={save} second="יציאה מהחשבון"
+        <Footer label="Save changes" busy={busy} onPress={save} second="Sign out"
           onSecond={() => navigation.navigate('logout')} color="#B12E53" />
       </View>
     </Page>
@@ -181,7 +181,7 @@ export function Password({ navigation }) {
   const [confirm, setConfirm] = useState('');
   const { busy, run, error, setError } = useAction();
   const save = () => run(async () => {
-    if (!DEMO && !currentPassword) return setError('יש להזין את הסיסמה הנוכחית.');
+    if (!DEMO && !currentPassword) return setError('Enter your current password.');
     const problem = passwordProblem(password, confirm);
     if (problem) return setError(problem);
     const result = await userModel.updateUser({ userId: user._id, password, currentPassword });
@@ -190,20 +190,20 @@ export function Password({ navigation }) {
   });
   return (
     <Page scroll>
-      <TopBar title="שינוי סיסמה" />
+      <TopBar title="Change password" />
       <View style={s.content}>
         <View style={[s.centered, styles.lock, !DEMO && { marginTop: 12 }]}>
           <Icon name="lock-key" color={C.violet} size={40} />
         </View>
-        <T size={28} weight={800} style={{ marginTop: 26, lineHeight: 42 }}>סיסמה חדשה</T>
+        <T size={28} weight={800} style={{ marginTop: 26, lineHeight: 42 }}>New password</T>
         <T size={15} color={C.grey} weight={400} style={{ marginTop: 10, lineHeight: 25, marginBottom: DEMO ? 39 : 20 }}>
-          כדאי לבחור סיסמה שלא השתמשת בה בעבר.
+          Choose a password you haven’t used before.
         </T>
         {!DEMO && <CurrentPassword value={currentPassword} onChangeText={setCurrentPassword} style={{ marginBottom: 18 }} />}
         <NewPasswordFields password={password} setPassword={setPassword} confirm={confirm}
           setConfirm={setConfirm} onSubmit={save} />
         <ErrorNote message={error} />
-        <Footer label="שמירת הסיסמה" onPress={save} busy={busy} style={styles.final} />
+        <Footer label="Save password" onPress={save} busy={busy} style={styles.final} />
       </View>
     </Page>
   );
@@ -229,17 +229,17 @@ export function Crop({ navigation, route }) {
   });
   return (
     <Page scroll>
-      <TopBar title="תמונת פרופיל" />
+      <TopBar title="Profile photo" />
       <View style={s.content}>
         <View style={[s.centered, styles.preview]}>
           <Photo src={uri} style={{ width: '86%', aspectRatio: 1, borderRadius: 250 }} />
         </View>
-        <T center size={21} weight={700} style={{ marginTop: 47, lineHeight: 32 }}>כך התמונה תופיע בפרופיל</T>
+        <T center size={21} weight={700} style={{ marginTop: 47, lineHeight: 32 }}>Your new profile photo</T>
         <T center size={15} color={C.grey} weight={400} style={{ marginTop: 11, lineHeight: 25 }}>
-          בשיחה אנונימית היא תישאר מוסתרת.
+          It stays hidden in anonymous chats.
         </T>
         <ErrorNote message={error} />
-        <Footer label="שמירת התמונה" busy={busy} onPress={save} style={styles.final} />
+        <Footer label="Save photo" busy={busy} onPress={save} style={styles.final} />
       </View>
     </Page>
   );
@@ -250,7 +250,7 @@ export function Saved({ navigation }) {
   const close = () => navigation.popTo('profile');
   return (
     <Page scroll>
-      <TopBar title="עריכת פרופיל" onBack={close} />
+      <TopBar title="Edit profile" onBack={close} />
       <View style={s.content}>
         <View style={[s.centered, styles.halo]}>
           <Avatar src={user.profileImage} size={152} />
@@ -258,9 +258,9 @@ export function Saved({ navigation }) {
           <Star x={-26} y={24} size={18} />
           <Star x={183} y={91} size={18} color="#F18F7C" />
         </View>
-        <T size={29} center weight={800} style={{ marginTop: 48, lineHeight: 45 }}>השינויים נשמרו</T>
-        <T color={C.grey} center weight={400} style={{ marginTop: 8, lineHeight: 27 }}>הפרטים שלך מעודכנים.</T>
-        <Footer label="חזרה לפרופיל" onPress={close} style={styles.final} />
+        <T size={29} center weight={800} style={{ marginTop: 48, lineHeight: 45 }}>Changes saved</T>
+        <T color={C.grey} center weight={400} style={{ marginTop: 8, lineHeight: 27 }}>Your profile is up to date.</T>
+        <Footer label="Back to profile" onPress={close} style={styles.final} />
       </View>
     </Page>
   );
@@ -272,14 +272,14 @@ export function Logout({ navigation }) {
   return (
     <Sheet onClose={navigation.goBack}>
       <View style={[s.centered, styles.logout]}><Icon name="sign-out" color="#B12E53" size={32} /></View>
-      <T center size={25} weight={800} style={{ marginTop: 16, lineHeight: 38 }}>לצאת מהחשבון?</T>
+      <T center size={25} weight={800} style={{ marginTop: 16, lineHeight: 38 }}>Sign out?</T>
       <T center size={15} weight={400} color={C.grey} style={{ marginTop: 10, lineHeight: 26 }}>
-        כדי לחזור לשיחות יהיה צורך להיכנס שוב.
+        Sign back in to see your conversations.
       </T>
       <ErrorNote message={error} />
-      <Button label="יציאה מהחשבון" onPress={() => run(signOut)} loading={busy}
+      <Button label="Sign out" onPress={() => run(signOut)} loading={busy}
         style={{ marginTop: 25, backgroundColor: '#B22B50' }} />
-      <Button label="ביטול" kind="quiet" onPress={navigation.goBack} style={{ marginTop: 9 }} />
+      <Button label="Cancel" kind="quiet" onPress={navigation.goBack} style={{ marginTop: 9 }} />
     </Sheet>
   );
 }
@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
   empty: { height: 230, borderRadius: 23, backgroundColor: C.neutral },
   changePhoto: { gap: 17, height: 88, paddingHorizontal: 17, borderRadius: 20, marginTop: 8, backgroundColor: C.neutral },
   changePass: { marginTop: 24, paddingHorizontal: 18, gap: 16, height: 50 },
-  lock: { alignSelf: 'flex-end', marginTop: 59, width: 82, height: 82, borderRadius: 41, backgroundColor: C.light },
+  lock: { alignSelf: 'flex-start', marginTop: 59, width: 82, height: 82, borderRadius: 41, backgroundColor: C.light },
   preview: { alignSelf: 'center', width: '100%', maxWidth: 390, aspectRatio: 1, marginTop: 44, borderRadius: 32, backgroundColor: C.light },
   final: { paddingBottom: 64 },
   halo: { marginTop: 93, alignSelf: 'center', width: 168, height: 168, borderRadius: 84, backgroundColor: C.light },
