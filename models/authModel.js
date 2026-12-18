@@ -1,99 +1,64 @@
-import axios from "axios";
-const ip = "128.140.125.244:5001";
-import { Platform } from "react-native";
+import api from '../api';
+import { API_URL, DEMO } from '../config';
+import * as demo from './demoAccounts';
+import userModel, { profileUpload } from './userModel';
 
-const register = async (userData) => {
-  console.log("in");
-
-  try {
-    // Build a FormData object
-    const formData = new FormData();
-    formData.append("name", userData.fullname || "");
-    formData.append("email", userData.email || "");
-    formData.append("phone", userData.Phone || "");
-    formData.append("password", userData.password || "");
-    formData.append("userName", userData.Username || "");
-    formData.append("gender", userData.gender || "");
-
-    // If userData.imageProfile is a local URI, we need to extract filename & type
-    // React Native’s fetch/axios FormData can accept an object like { uri, name, type }
-    if (userData.imageProfile) {
-      // Extract the file extension from the URI
-      const uri = userData.imageProfile;
-      const filename = uri.split("/").pop();
-      const match = /\.(\w+)$/.exec(filename);
-      const mimeType = match ? `image/${match[1]}` : "image";
-
-      formData.append("imageProfile", {
-        uri: Platform.OS === "ios" ? uri.replace("file://", "") : uri,
-        name: filename,
-        type: mimeType,
-      });
-    }
-
-    // Send multipart/form-data to /auth/register
-    const resp = await axios.post(`http://${ip}/auth/register`, formData, {
-      headers: {
-        "Content-Type": "multipart/form-data",
-      },
-    });
-
-    // If you get 200, it means the server sent the verification code
-    return { ok: true, data: resp.data };
-  } catch (error) {
-    console.log(
-      "Error during register request:",
-      error.response || error.message
-    );
-    const msg =
-      error.response?.data?.message ||
-      error.response?.data?.error ||
-      error.message;
-    return { ok: false, error: msg };
+async function register(draft) {
+  if (DEMO) {
+    const ok = await demo.available(draft);
+    return { ok, duplicate: !ok };
   }
-};
-
-const resend = async (data) => {
-  const email = data.email ? data.email : "";
-  console.log("email in = " + email);
-
-  try {
-    const response = await axios.post(`http://${ip}/auth/resend`, {
-      email,
-    });
-    console.log("resend : " + response.data);
-
-    return true;
-  } catch (error) {
-    console.log("Error during login request:", error);
-    return false;
+  const form = new FormData();
+  for (const key of ['name', 'userName', 'phone', 'email', 'gender', 'password']) {
+    form.append(key, draft[key]);
   }
-};
-
-const verify = async (data) => {
+  form.append('imageProfile', profileUpload(draft.profileImage));
   try {
-    console.log("email = " + data.email);
-    console.log("code = " + data.code);
-
-    const response = await axios.post(`http://${ip}/auth/verify`, {
-      email: data.email || "",
-      code: data.code || "",
+    await api.post(`${API_URL}/auth/register`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 30000,
     });
-
-    console.log("response = " + JSON.stringify(response));
-
-    // למשל: backend מחזיר { verified: true, ... }
-    if (
-      (response.status === 200 || response.status === 201) &&
-      response.data.verified === true
-    ) {
-      return true;
-    }
-    return false;
+    return { ok: true };
   } catch (error) {
-    console.log("Error during login request:", error);
-    return false;
+    if (error.response?.status === 409) return { ok: false, duplicate: true };
+    throw error;
   }
-};
+}
 
-export default { register, resend, verify };
+async function resend({ email }) {
+  if (!DEMO) await api.post(`${API_URL}/auth/resend`, { email }, { timeout: 15000 });
+}
+
+async function verify(draft, code) {
+  if (DEMO) {
+    if (code !== demo.demoCode) return { ok: false };
+    return demo.save(draft);
+  }
+  const { email, password } = draft;
+  try {
+    const { data } = await api.post(`${API_URL}/auth/verify`, { email, code }, { timeout: 15000 });
+    if (data?.verified !== true) return { ok: false };
+  } catch (error) {
+    if (error.response?.status === 409) return { ok: false, duplicate: true };
+    if (error.response?.status === 410) return { ok: false, expired: true };
+    if ([400, 401, 403, 422].includes(error.response?.status)) return { ok: false };
+    throw error;
+  }
+  // Verification and login are separate operations. Once verified, a failed login
+  // must offer a retry from the login screen rather than reusing a consumed code.
+  const session = await userModel.login({ email, password }).catch(() => false);
+  return { ok: true, data: session || {} };
+}
+
+async function otp(action, body) {
+  if (DEMO) throw new Error('An active server session is required');
+  const { data } = await api.post(`${API_URL}/auth/otp/${action}`, body, { timeout: 15000 });
+  return data;
+}
+
+export default {
+  register, resend, verify,
+  setup: password => otp('setup', { password }),
+  confirm: code => otp('confirm', { code }),
+  disable: (password, code) => otp('disable', { password, code }),
+};

@@ -1,93 +1,99 @@
-import React from "react";
-import { NavigationContainer } from "@react-navigation/native";
-import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import Ionicons from "react-native-vector-icons/Ionicons";
+import React, { useLayoutEffect, useRef } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Avatar, C, HasTabs, Icon, T } from '../components/ui';
+import { useMotionEnabled } from '../components/motion';
+import { useApp } from '../session';
 
-import PostsScreen from "./PostsScreen";
-import ProfileScreen from "./ProfileScreen";
-import ChatsScreen from "./ChatsScreen";
-import EditProfileScreen from "./EditProfileScreen";
-import ChatRoomScreen from "./ChatRoomScreen";
+const tabs = [
+  { id: 'feed', label: 'בית', icon: 'house' },
+  { id: 'inbox', label: 'שיחות', icon: 'chats-circle' },
+  { id: 'profile', label: 'פרופיל' },
+];
 
-const Tab = createBottomTabNavigator();
-const Stack = createNativeStackNavigator();
+export function withTabs(Screen) {
+  function TabScreen(props) {
+    const { route, navigation } = props;
+    const { bottom } = useSafeAreaInsets();
+    const { user, unread } = useApp();
+    const active = route.name === 'published' ? 'feed' : route.name;
+    const motion = useMotionEnabled() && route.name !== 'published';
+    const arrival = useRef(new Animated.Value(motion ? 0 : 1)).current;
+    useLayoutEffect(() => {
+      if (!motion) {
+        arrival.setValue(1);
+        return;
+      }
+      arrival.setValue(0);
+      const transition = Animated.timing(arrival, {
+        toValue: 1, duration: 330, easing: Easing.out(Easing.quad),
+        useNativeDriver: true, isInteraction: false,
+      });
+      transition.start();
+      return () => transition.stop();
+    }, [arrival, motion]);
+    const tabMotion = {
+      transform: [
+        { translateY: arrival.interpolate({ inputRange: [0, 0.45, 1], outputRange: [1, -3, 0] }) },
+        { scale: arrival.interpolate({ inputRange: [0, 0.48, 0.84, 1], outputRange: [0.84, 1.13, 0.98, 1] }) },
+      ],
+    };
 
-function ProfileStack({ route }) {
-  return (
-    <Stack.Navigator>
-      <Stack.Screen
-        name="ProfileMain"
-        component={ProfileScreen}
-        options={{ headerShown: false }}
-        initialParams={{ userdata: route.params?.userdata }}
-      />
-      <Stack.Screen
-        name="EditProfile"
-        component={EditProfileScreen}
-        options={{ title: "עריכת פרופיל" }}
-      />
-    </Stack.Navigator>
-  );
+    function changeTab(id) {
+      if (route.name !== id) navigation.navigate(id, undefined, { pop: true });
+    }
+
+    return (
+      <HasTabs.Provider value>
+        <View style={styles.root}>
+          <Animated.View style={[styles.content, motion && {
+            opacity: arrival.interpolate({ inputRange: [0, 0.7, 1], outputRange: [0.75, 1, 1] }),
+            transform: [{ translateY: arrival.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
+          }]}><Screen {...props} /></Animated.View>
+          <View style={[styles.bar, { paddingBottom: Math.max(10, bottom) }]}>
+            {tabs.map(({ id, label, icon }) => {
+              const selected = id === active;
+              const color = selected ? C.violet : C.grey;
+              const hasAlert = id === 'inbox' && unread;
+              return (
+                <Pressable key={id} testID={'tab-' + id}
+                  accessibilityRole="tab" accessibilityState={{ selected }}
+                  accessibilityLabel={label + (hasAlert ? ', הודעות חדשות' : '')}
+                  onPress={() => changeTab(id)}
+                  style={({ pressed }) => [styles.tab, pressed && { opacity: 0.6 }]}>
+                  <Animated.View style={[styles.symbol, selected && motion && tabMotion]}>
+                    {icon ? <Icon name={icon} weight={selected ? 'fill' : 'regular'} color={color} size={28} />
+                      : <View style={[styles.ring, selected && styles.selected]}>
+                          <Avatar src={user?.profileImage} size={26} />
+                        </View>}
+                    {hasAlert && <View style={styles.unread} />}
+                  </Animated.View>
+                  <T center color={color} size={12.5} weight={selected ? 700 : 500}
+                    style={styles.label}>{label}</T>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </HasTabs.Provider>
+    );
+  }
+  TabScreen.displayName = 'Tab(' + Screen.name + ')';
+  return TabScreen;
 }
 
-function ChatsStack({ route }) {
-  return (
-    <Stack.Navigator>
-      <Stack.Screen
-        name="ChatsMain"
-        component={ChatsScreen}
-        options={{ headerShown: false }}
-        initialParams={{ userdata: route.params?.userdata }}
-      />
-      <Stack.Screen
-        name="ChatRoom"
-        component={ChatRoomScreen}
-        options={{ title: "צ'אט פרטי" }}
-      />
-    </Stack.Navigator>
-  );
-}
-export default function App({ route }) {
-  return (
-    <Tab.Navigator
-      screenOptions={({ route }) => ({
-        tabBarIcon: ({ color, size }) => {
-          let iconName;
-
-          if (route.name === "POSTS") {
-            iconName = "home-outline";
-          } else if (route.name === "CHATS") {
-            iconName = "chatbubble-outline";
-          } else if (route.name === "PROFILE") {
-            iconName = "person-outline";
-          }
-
-          return <Ionicons name={iconName} size={size} color={color} />;
-        },
-        tabBarActiveTintColor: "#7E57C2",
-        tabBarInactiveTintColor: "gray",
-        headerShown: false,
-        tabBarLabelStyle: { fontSize: 12, marginBottom: 4 },
-        tabBarIconStyle: { marginTop: 4 },
-      })}
-      initialRouteName="POSTS"
-    >
-      <Tab.Screen
-        name="PROFILE"
-        component={ProfileStack}
-        initialParams={{ userdata: route.params ?? null }}
-      />
-      <Tab.Screen
-        name="POSTS"
-        component={PostsScreen}
-        initialParams={{ userdata: route.params ?? null }}
-      />
-      <Tab.Screen
-        name="CHATS"
-        component={ChatsStack}
-        initialParams={{ userdata: route.params ?? null }}
-      />
-    </Tab.Navigator>
-  );
-}
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: C.white, direction: 'ltr' },
+  content: { flex: 1, overflow: 'hidden' },
+  bar: {
+    flexDirection: 'row-reverse', borderTopWidth: 1, borderTopColor: C.border,
+    paddingHorizontal: 16, backgroundColor: C.white,
+  },
+  tab: { flex: 1, alignItems: 'center', height: 65, paddingTop: 6 },
+  symbol: { height: 32, width: 32, justifyContent: 'center', alignItems: 'center' },
+  label: { lineHeight: 19, marginTop: 1 },
+  unread: { position: 'absolute', right: -4, top: 0, width: 12, height: 12, borderRadius: 6,
+    backgroundColor: C.pink, borderColor: C.white, borderWidth: 2 },
+  ring: { padding: 1, borderRadius: 17, borderWidth: 1.5, borderColor: 'transparent' },
+  selected: { borderColor: C.violet },
+});

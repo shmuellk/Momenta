@@ -1,130 +1,95 @@
-import axios from "axios";
-import { Platform } from "react-native";
+import api from '../api';
+import { Platform } from 'react-native';
+import { API_URL, DEMO } from '../config';
+import * as demo from './demoAccounts';
 
-const ip = "128.140.125.244:5001";
+// Keep private fields (e.g. server-side credential hashes) out of session and navigation state.
+function publicUser(user) {
+  if (!user?._id) return false;
+  const { _id, name, userName, email, phone, profileImage, gender, twoFactorEnabled } = user;
+  return { _id, name, userName, email, phone, profileImage, gender, twoFactorEnabled: twoFactorEnabled === true };
+}
 
-// התחברות
-const login = async (data) => {
-  const email = data.email || "";
-  const password = data.password || "";
+export function profileUpload(uri) {
+  // The profile picker renders all crops as JPEG.
+  return { uri: Platform.OS === 'ios' ? uri.replace('file://', '') : uri, type: 'image/jpeg', name: 'profile.jpg' };
+}
 
-  try {
-    const response = await axios.post(`http://${ip}/users/login`, {
-      email,
-      password,
-    });
-    return response.data.user;
-  } catch (error) {
-    console.log("Error during login request:", error);
-    return false;
+function session(data) {
+  const user = publicUser(data?.user);
+  if (!user || typeof data.token !== 'string' || !data.token) throw new Error('Incomplete session');
+  return { user, token: data.token };
+}
+
+async function login({ email, password }) {
+  if (DEMO) {
+    const user = await demo.login({ email, password });
+    return user && { user };
   }
-};
-
-// שליפת משתמש לפי ID
-const getUser = async (userId) => {
   try {
-    const resp = await axios.post(`http://${ip}/users/getUser`, {
-      userId: userId,
-    });
-
-    if (resp.status >= 200 && resp.status < 300 && resp.data?.user) {
-      return resp.data.user;
-    } else {
-      console.log("getUser: Unexpected response", resp.data);
-      return false;
+    const { data } = await api.post(`${API_URL}/users/login`, { email, password }, { timeout: 15000 });
+    if (data.requiresTwoFactor) {
+      if (!data.challengeId) throw new Error('Missing challenge');
+      return { challengeId: data.challengeId };
     }
+    return session(data);
   } catch (error) {
-    console.log(
-      "Error during getUser request:",
-      error.response || error.message
-    );
+    if ([400, 401, 403, 404].includes(error.response?.status)) return false;
+    throw error;
+  }
+}
+
+async function completeLogin(challengeId, code) {
+  if (DEMO || !challengeId) throw new Error('No active challenge');
+  const { data } = await api.post(`${API_URL}/auth/second-factor`, { challengeId, code }, { timeout: 15000 });
+  return session(data);
+}
+
+async function getUser(userId) {
+  if (DEMO) return demo.getUser(userId);
+  try {
+    const { data } = await api.post(`${API_URL}/users/getUser`, { userId }, { timeout: 15000 });
+    return publicUser(data.user);
+  } catch {
     return false;
   }
-};
+}
 
-// עדכון פרטי משתמש (למשל name, userName, password וכו')
-const updateUser = async (data) => {
+async function updateUser({ userId, name, userName, email, phone, password, currentPassword }) {
+  const payload = { userId };
+  if (name) payload.name = name;
+  if (userName) payload.userName = userName;
+  if (DEMO && email) payload.email = email;
+  if (phone) payload.phone = phone;
+  if (password) payload.password = password;
+  if (DEMO) return demo.save(payload);
+  if (password) payload.currentPassword = currentPassword;
   try {
-    const payload = {
-      userId: data.userId,
-    };
-
-    if (data.name) payload.name = data.name;
-    if (data.userName) payload.userName = data.userName;
-    if (data.email) payload.email = data.email;
-    if (data.phone) payload.phone = data.phone;
-    if (data.password) payload.password = data.password;
-
-    console.log(payload);
-
-    const resp = await axios.put(`http://${ip}/users/update`, payload);
-
-    return { ok: true, data: resp.data };
+    const { data } = await api.put(`${API_URL}/users/update`, payload, { timeout: 15000 });
+    return { ok: true, data: { user: publicUser(data?.user) } };
   } catch (error) {
-    console.log("Error during update request:", error);
-    const msg =
-      error.response?.data?.message ||
-      error.response?.data?.error ||
-      error.message;
-    return { ok: false, error: msg };
+    if (error.response?.status === 409) return { ok: false, duplicate: true };
+    throw error;
   }
-};
+}
 
-// ✅ פונקציה חדשה לעדכון תמונת פרופיל בשרת
-const updateProfileImage = async (userId, localImageUri) => {
-  try {
-    const formData = new FormData();
-    formData.append("userId", userId);
+async function updateProfileImage(userId, profileImage) {
+  if (DEMO) return demo.save({ userId, profileImage });
+  const form = new FormData();
+  form.append('userId', userId);
+  form.append('profileImage', profileUpload(profileImage));
+  const { data } = await api.post(`${API_URL}/users/updateProfileImage`, form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 30000,
+  });
+  const uploaded = data?.user?.profileImage;
+  return { ok: Boolean(uploaded), data: { user: { _id: userId, profileImage: uploaded } } };
+}
 
-    const filename = localImageUri.split("/").pop();
-    const match = /\.(\w+)$/.exec(filename);
-    const mimeType = match ? `image/${match[1]}` : "image";
+async function getUsersComplit(searchText) {
+  if (DEMO) return [];
+  const { data } = await api.post(`${API_URL}/users/getUsersComplete`, { searchText }, { timeout: 15000 });
+  return data;
+}
 
-    formData.append("profileImage", {
-      uri:
-        Platform.OS === "ios"
-          ? localImageUri.replace("file://", "")
-          : localImageUri,
-      name: filename,
-      type: mimeType,
-    });
-
-    const resp = await axios.post(
-      `http://${ip}/users/updateProfileImage`,
-      formData,
-      {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      }
-    );
-
-    return { ok: true, data: resp.data };
-  } catch (error) {
-    console.log(
-      "Error updating profile image:",
-      error.response || error.message
-    );
-    return { ok: false, error: error.response?.data?.error || error.message };
-  }
-};
-
-const getUsersComplit = async (searchText) => {
-  try {
-    const resp = await axios.post(`http://${ip}/users/getUsersComplete`, {
-      searchText,
-    });
-    return resp.data;
-  } catch (error) {
-    console.log("Error in getUsersComplit:", error.message);
-    return [];
-  }
-};
-
-export default {
-  login,
-  getUser,
-  updateUser,
-  updateProfileImage,
-  getUsersComplit,
-};
+export default { login, completeLogin, getUser, updateUser, updateProfileImage, getUsersComplit };
