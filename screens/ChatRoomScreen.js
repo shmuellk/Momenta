@@ -1,314 +1,280 @@
-// 🔹 ChatRoomScreen.js
-import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View,
-  Text,
-  TextInput,
-  FlatList,
-  TouchableOpacity,
-  StyleSheet,
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  SafeAreaView,
-  Keyboard,
-  TouchableWithoutFeedback,
-  Alert,
-  LayoutAnimation,
-  UIManager,
-} from "react-native";
-import { HeaderBackButton } from "@react-navigation/elements";
-import moment from "moment";
-import { useNavigation } from "@react-navigation/native";
-import chatModel from "../models/chatModel";
+  ActivityIndicator, Alert, AppState, FlatList, Keyboard, Pressable, StyleSheet, TextInput, View,
+} from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  Bubble, ChatOptions, ConversationHeader, displayName, handle, messageDay, Portrait, PrivacyNotice, useCompactChat,
+} from '../components/Conversation';
+import { Button, C, font, Icon, Page, T, TopBar } from '../components/ui';
+import { useApp } from '../session';
+import chat from '../models/chatModel';
+import { DEMO } from '../config';
 
-if (
-  Platform.OS === "android" &&
-  UIManager.setLayoutAnimationEnabledExperimental
-) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
-
-export default function ChatRoomScreen({ route }) {
-  const {
-    myUserId,
-    targetUser,
-    chatId: existingChatId,
-    isAnonymous = false,
-  } = route.params;
-
-  const [chatId, setChatId] = useState(existingChatId || null);
-  const [messages, setMessages] = useState([]);
-  const [text, setText] = useState("");
-  const [revealed, setRevealed] = useState(!isAnonymous);
-  const [userDisplay, setUserDisplay] = useState(targetUser);
-
-  const flatListRef = useRef(null);
-  const navigation = useNavigation();
-
-  useLayoutEffect(() => {
-    const imageSrc =
-      revealed && userDisplay?.profileImage
-        ? { uri: userDisplay.profileImage }
-        : require("../assets/defualt_profil.jpg");
-    const name = revealed ? userDisplay?.userName : "";
-
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-
-    navigation.setOptions({
-      headerTitle: () => (
-        <View style={{ flexDirection: "row-reverse", alignItems: "center" }}>
-          <Image
-            source={imageSrc}
-            style={{ width: 36, height: 36, borderRadius: 18, marginLeft: 10 }}
-          />
-          {name !== "" && (
-            <Text style={{ fontSize: 16, fontWeight: "600", color: "#333" }}>
-              {name}
-            </Text>
-          )}
-        </View>
-      ),
-      headerLeft: (props) =>
-        isAnonymous && !revealed ? (
-          <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <HeaderBackButton {...props} onPress={() => navigation.goBack()} />
-            <View style={{ flexDirection: "row-reverse" }}>
-              <TouchableOpacity
-                onPress={handleReveal}
-                style={styles.revealButton}
-              >
-                <Text style={styles.revealText}>חשיפת משתמשים</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={handleStartNew}
-                style={styles.newChatButton}
-              >
-                <Text style={styles.newChatText}>שיחה חדשה</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        ) : (
-          <HeaderBackButton {...props} onPress={() => navigation.goBack()} />
-        ),
-    });
-  }, [revealed, userDisplay]);
-
-  useEffect(() => {
-    const init = async () => {
-      const resp = await chatModel.createOrGetChat(myUserId, targetUser._id);
-      if (!resp.ok) return Alert.alert("שגיאה בטעינת הצ'אט");
-
-      const chat = resp.data;
-      setChatId(chat._id);
-      setMessages(chat.messages);
-      const other = chat.users.find((u) => u._id !== myUserId);
-      setUserDisplay(other);
-      if (!chat.isAnonymous) setRevealed(true);
-      chatModel.joinChatRoom(chat._id);
-    };
-
-    init();
-    const msgSub = (msg) => setMessages((prev) => [...prev, msg]);
-    chatModel.subscribeToMessages(msgSub);
-    return () => chatModel.unsubscribeFromMessages();
-  }, []);
-
-  useEffect(() => {
-    if (!chatId || (!isAnonymous && revealed)) return;
-
-    const promptReveal = async () => {
-      const resp = await chatModel.checkRevealStatus(chatId, myUserId);
-      if (resp.ok && resp.data.shouldPrompt) {
-        Alert.alert(
-          "בקשת חשיפה",
-          "המשתמש השני ביקש לחשוף את זהותו. האם להפוך לחשוף?",
-          [
-            {
-              text: "לא",
-              style: "cancel",
-              onPress: async () =>
-                chatModel.respondToReveal(chatId, myUserId, false),
-            },
-            {
-              text: "כן",
-              onPress: async () => {
-                await chatModel.respondToReveal(chatId, myUserId, true);
-                const refresh = await chatModel.createOrGetChat(
-                  myUserId,
-                  userDisplay._id
-                );
-                if (refresh.ok && !refresh.data.isAnonymous) {
-                  setRevealed(true);
-                  const other = refresh.data.users.find(
-                    (u) => u._id !== myUserId
-                  );
-                  setUserDisplay(other);
-                  Alert.alert("נחשפתם זה לזה!");
-                }
-              },
-            },
-          ]
-        );
-      }
-    };
-
-    promptReveal();
-  }, [chatId]);
-
-  const handleReveal = async () => {
-    const resp = await chatModel.requestReveal(chatId, myUserId);
-    resp.ok
-      ? Alert.alert("בקשה נשלחה", "המשתמש השני יחליט אם לחשוף.")
-      : Alert.alert("שגיאה", resp.error);
-  };
-
-  const handleStartNew = async () => {
-    const resp = await chatModel.startNewAnonymousChat(myUserId, chatId);
-    if (resp.ok) {
-      const newChat = resp.data;
-      const partnerId = newChat.users.find((id) => id !== myUserId);
-      navigation.replace("ChatRoom", {
-        myUserId,
-        targetUser: { _id: partnerId, userName: "אנונימי", profileImage: null },
-        chatId: newChat._id,
-        isAnonymous: true,
-      });
-    } else {
-      Alert.alert("שגיאה", resp.error);
-    }
-  };
-
-  const handleSend = () => {
-    if (!text.trim()) return;
-    chatModel.sendMessage({ roomId: chatId, senderId: myUserId, text });
-    setText("");
-  };
-
-  const renderMessage = ({ item }) => {
-    const isMe = item.senderId === myUserId || item.sender?._id === myUserId;
-    const bubbleStyle = isMe ? styles.myBubble : styles.otherBubble;
-    return (
-      <View
-        style={[
-          styles.bubbleWrapper,
-          isMe ? styles.alignRight : styles.alignLeft,
-        ]}
-      >
-        <View style={[styles.bubble, bubbleStyle]}>
-          <Text
-            style={[
-              styles.messageText,
-              isMe ? styles.myText : styles.otherText,
-            ]}
-          >
-            {item.text}
-          </Text>
-          <Text style={styles.timeInline}>
-            {moment(item.createdAt).format("HH:mm")}
-          </Text>
-        </View>
-      </View>
-    );
-  };
-
+function Identity({ thread, compact }) {
   return (
-    <SafeAreaView style={styles.flex}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior="padding"
-        keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 83}
-      >
-        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-          <View style={styles.container}>
-            <FlatList
-              ref={flatListRef}
-              data={messages}
-              renderItem={renderMessage}
-              keyExtractor={(_, i) => i.toString()}
-              onContentSizeChange={() =>
-                flatListRef.current?.scrollToEnd({ animated: true })
-              }
-            />
-            <View style={styles.inputContainer}>
-              <TextInput
-                style={styles.input}
-                placeholder="כתוב הודעה..."
-                value={text}
-                onChangeText={setText}
-                multiline
-              />
-              <TouchableOpacity style={styles.sendButton} onPress={handleSend}>
-                <Text style={{ color: "#fff" }}>שלח</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </TouchableWithoutFeedback>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    <View style={[s.identity, compact && { marginTop: 12, marginBottom: 16 }]}>
+      <Portrait thread={thread} size={72} />
+      <T size={20} weight={700} style={{ marginTop: 7, lineHeight: 30 }} numberOfLines={1}>
+        {displayName(thread)}
+      </T>
+      <T ltr size={13} color={C.grey} numberOfLines={1}>{handle(thread.partner)}</T>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: "#FAFAFA" },
-  container: {
-    flex: 1,
-    paddingHorizontal: 10,
-    justifyContent: "space-between",
-  },
-  bubbleWrapper: { maxWidth: "75%", marginVertical: 4 },
-  alignLeft: { alignSelf: "flex-start" },
-  alignRight: { alignSelf: "flex-end" },
-  bubble: { padding: 8, borderRadius: 16, elevation: 2 },
-  myBubble: { backgroundColor: "#7E57C2", borderBottomRightRadius: 0 },
-  otherBubble: { backgroundColor: "#EEE", borderBottomLeftRadius: 0 },
-  messageText: { fontSize: 16, lineHeight: 22 },
-  myText: { color: "#fff" },
-  otherText: { color: "#333" },
-  timeInline: {
-    fontSize: 10,
-    color: "#bbb",
-    alignSelf: "flex-end",
-    marginTop: 4,
-  },
-  inputContainer: {
-    flexDirection: "row",
-    padding: 10,
-    borderTopWidth: 1,
-    borderColor: "#E0E0E0",
-    backgroundColor: "#FFF",
-    alignItems: "flex-end",
-  },
-  input: {
-    flex: 1,
-    backgroundColor: "#F5F5F5",
-    borderRadius: 24,
-    paddingHorizontal: 15,
-    fontSize: 16,
-    marginRight: 8,
-    maxHeight: 120,
-  },
-  sendButton: {
-    backgroundColor: "#7E57C2",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 24,
-  },
-  revealButton: {
-    borderColor: "#7E57C2",
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    marginRight: 2,
-  },
-  revealText: { color: "#7E57C2", fontWeight: "bold" },
-  newChatButton: {
-    borderColor: "#C00",
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  newChatText: { color: "#C00", fontWeight: "bold" },
+function Composer({ value, setValue, send, busy }) {
+  const [emoji, setEmoji] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const { bottom } = useSafeAreaInsets();
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setTyping(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setTyping(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  return (
+    <View style={[s.composer, { paddingBottom: typing ? 8 : Math.max(bottom + 8, 49) }]}>
+      {emoji && <View style={s.emoji}>
+        {['🙂', '😍', '😂', '🥳', '👍', '❤️'].map(icon => (
+          <Pressable key={icon} accessibilityRole="button" hitSlop={5}
+            onPress={() => { setValue(text => text + icon); setEmoji(false); }}>
+            <T size={25}>{icon}</T>
+          </Pressable>
+        ))}
+      </View>}
+      <View style={s.inputRow}>
+        <Pressable accessibilityRole="button" accessibilityLabel="שליחה" onPress={send}
+          disabled={busy || !value.trim()} style={s.send}>
+          <Icon name="paper-plane-tilt" weight="fill" color={C.white} size={25} />
+        </Pressable>
+        <View style={s.inputGroup}>
+          <Pressable accessibilityRole="button" accessibilityLabel="הוספת אימוג׳י" hitSlop={8}
+            onPress={() => setEmoji(open => !open)}>
+            <Icon name="smiley" color={C.grey} size={25} />
+          </Pressable>
+          <TextInput multiline accessibilityLabel="כתיבת הודעה" placeholder="כתיבת הודעה…"
+            placeholderTextColor={C.grey} style={[s.input, { fontFamily: font(400) }]}
+            value={value} onChangeText={setValue} editable={!busy} maxLength={4000}
+            onFocus={() => setEmoji(false)} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+export default function Direct({ navigation, route }) {
+  const { user, setUnread } = useApp();
+  const compact = useCompactChat();
+  const [thread, setThread] = useState(null);
+  const [value, setValue] = useState('');
+  const [more, setMore] = useState(false);
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const socket = useRef(null);
+  const list = useRef(null);
+  // Only mark messages delivered while this room is open. Initial history,
+  // reconnect snapshots and duplicate socket events should appear at rest.
+  const arrivals = useMemo(() => new WeakSet(), []);
+  const markArrival = useCallback(message => {
+    if (message && AppState.currentState === 'active') arrivals.add(message);
+  }, [arrivals]);
+  const items = useMemo(() => {
+    if (!thread) return [];
+    const rows = [];
+    let lastDay;
+    if (!thread.messages.length) rows.push({ day: 'היום', id: 'today' });
+    for (let index = 0; index <= thread.messages.length; index++) {
+      if (thread.state !== 'direct' && index === thread.noticeAt) rows.push({ notice: true, id: 'notice' });
+      const message = thread.messages[index];
+      if (!message) continue;
+      const day = messageDay(message);
+      if (day !== lastDay) rows.push({ day, id: 'day-' + index });
+      lastDay = day;
+      rows.push(message);
+    }
+    return rows;
+  }, [thread]);
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setFailure(false);
+    async function load() {
+      try {
+        const current = await chat.open(user._id, route.params);
+        if (!active) return;
+        setThread(current);
+        setValue(current.draft || '');
+        if (DEMO) {
+          const rows = await chat.inbox(user._id);
+          if (active) setUnread(rows.some(item => item.unread > 0));
+          return;
+        }
+        socket.current = chat.subscribe(user._id, current.id, message => {
+          if (!active) return;
+          markArrival(message);
+          setThread(previous => {
+            if (message.id && previous.messages.some(row => row.id === message.id)) return previous;
+            return { ...previous, messages: [...previous.messages, message] };
+          });
+        }, async () => {
+          try {
+            const updated = await chat.open(user._id, { chatId: current.id, hidden: current.state !== 'direct' });
+            if (active) setThread(previous => {
+              if (previous.state === 'accepted' && updated.state !== 'accepted') return previous;
+              if (updated.state === 'anonymous' && ['waiting', 'declined'].includes(previous.state)) {
+                return { ...updated, state: previous.state, noticeAt: previous.noticeAt };
+              }
+              return updated;
+            });
+          } catch {
+            // A failed refresh must not unmask the other account.
+          }
+        });
+      } catch {
+        if (active) setFailure(true);
+      }
+    }
+    load();
+    return () => {
+      active = false;
+      chat.disconnect(socket.current);
+      socket.current = null;
+    };
+  }, [attempt, route.params, user._id, setUnread, markArrival]));
+
+  // The existing backend emits chatRevealed after agreement, but incoming
+  // requests are exposed through checkReveal while the recipient is in a room.
+  const roomId = thread?.id;
+  const state = thread?.state;
+  useFocusEffect(useCallback(() => {
+    if (DEMO || !roomId || busy || !['anonymous', 'waiting'].includes(state)) return;
+    let active = true;
+    let checking = false;
+    const timer = setInterval(async () => {
+      if (checking || AppState.currentState !== 'active') return;
+      checking = true;
+      try {
+        const status = await chat.checkConsent(user._id, roomId);
+        if (!active || !status || status === state) return;
+        const replacement = status === 'accepted'
+          ? await chat.open(user._id, { chatId: roomId, hidden: true }) : null;
+        if (active) {
+          setAsk(false);
+          setThread(old => old.state !== state ? old : replacement || {
+            ...old, state: status, noticeAt: old.messages.length,
+          });
+        }
+      } catch {
+        // Keep the room private and try again after the connection recovers.
+      } finally {
+        checking = false;
+      }
+    }, 15000);
+    return () => { active = false; clearInterval(timer); };
+  }, [roomId, state, busy, user._id]));
+
+  if (!thread) return (
+    <Page>
+      <TopBar title="שיחה" />
+      {failure
+        ? <Button label="טעינת השיחה נכשלה. נסו שוב" kind="quiet" onPress={() => setAttempt(n => n + 1)} />
+        : <ActivityIndicator color={C.violet} />}
+    </Page>
+  );
+
+  function search() {
+    setMore(false);
+    navigation.replace('match', thread.state === 'direct' ? {} : { chatId: thread.id });
+  }
+
+  async function act(action) {
+    Keyboard.dismiss();
+    if (busy) return;
+    if (action === 'ask' || action === 'cancel') {
+      setAsk(action === 'ask');
+      return;
+    }
+    setBusy(true);
+    try {
+      const updated = await chat.reveal(user._id, thread, action, socket.current);
+      if (DEMO && updated.messages.length > thread.messages.length) {
+        markArrival(updated.messages[updated.messages.length - 1]);
+      }
+      setThread(current => {
+        if (DEMO || current === thread) return updated;
+        if (current.state === 'accepted') return current;
+        return { ...updated, messages: current.messages };
+      });
+      setAsk(false);
+    } catch {
+      Alert.alert('לא הצלחנו לעדכן את הבקשה', 'כדאי לנסות שוב בעוד רגע.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function send() {
+    const text = value.trim();
+    if (!text || busy) return;
+    setBusy(true);
+    try {
+      const updated = await chat.send(user._id, thread.id, text, socket.current);
+      if (updated) {
+        markArrival(updated.messages[updated.messages.length - 1]);
+        setThread(updated);
+      }
+      setValue('');
+    } catch {
+      Alert.alert('ההודעה לא נשלחה', 'כדאי לבדוק את החיבור ולנסות שוב.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const end = () => list.current?.scrollToEnd({ animated: false });
+
+  return (
+    <Page bottom={false}>
+      <ConversationHeader thread={thread} compact={compact} back={() => navigation.goBack()}
+        more={() => { Keyboard.dismiss(); setMore(true); }} />
+      <View style={s.room}>
+        <FlatList ref={list} data={items} keyExtractor={(item, index) => String(item.id ?? index)}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[s.messages, compact && { paddingTop: 7 }]}
+          keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+          onContentSizeChange={end} onLayout={end}
+          ListHeaderComponent={thread.state === 'direct' ? <Identity thread={thread} compact={compact} /> : null}
+          renderItem={({ item }) => {
+            if (item.day) return <T center color={C.grey} size={13}
+              style={[s.date, compact && { marginBottom: 8 }]}>{item.day}</T>;
+            if (!item.notice) return <Bubble item={item} compact={compact} arrivals={arrivals} />;
+            return <PrivacyNotice thread={ask && state === 'anonymous' ? { ...thread, state: 'ask' } : thread}
+              user={user} busy={busy} act={act} search={search} />;
+          }}
+        />
+        <Composer value={value} setValue={setValue} send={send} busy={busy} />
+      </View>
+      <ChatOptions title={displayName(thread)} visible={more} close={() => setMore(false)}
+        search={search} inbox={() => { setMore(false); navigation.popTo('inbox'); }} />
+    </Page>
+  );
+}
+
+const s = StyleSheet.create({
+  room: { flex: 1, backgroundColor: '#F8F8FC' },
+  messages: { paddingHorizontal: 18, paddingTop: 11 },
+  identity: { alignItems: 'center', marginTop: 25, marginBottom: 37 },
+  date: { lineHeight: 20, marginBottom: 12 },
+  composer: { paddingHorizontal: 18, paddingTop: 7 },
+  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
+  send: { backgroundColor: C.violet, width: 49, height: 49, borderRadius: 25,
+    alignItems: 'center', justifyContent: 'center' },
+  inputGroup: { flex: 1, flexDirection: 'row', minHeight: 49, alignItems: 'center', gap: 12,
+    paddingHorizontal: 15, backgroundColor: C.white, borderColor: '#E3E3EE', borderWidth: 1, borderRadius: 25 },
+  input: { flex: 1, fontSize: 16, textAlign: 'right', writingDirection: 'rtl', minHeight: 47, maxHeight: 114,
+    paddingVertical: 8, textAlignVertical: 'center', includeFontPadding: false, color: C.ink },
+  emoji: { flexDirection: 'row', paddingVertical: 12, justifyContent: 'space-around' },
 });
